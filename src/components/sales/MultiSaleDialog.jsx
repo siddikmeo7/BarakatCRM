@@ -142,7 +142,7 @@ export default function MultiSaleDialog({ open, onClose, products, customers, bu
     : validateNewCustomer(
         { name: customerName, phone: customerPhone, address: customerAddress },
         customers,
-        { requireAddress: isDebt }
+        { requireAddress: true }
       );
 
   const canSave = items.some(i => i.product_id && parseInt(i.boxes_sold) >= 1) && customerCheck.ok && !hasStockError;
@@ -182,7 +182,7 @@ export default function MultiSaleDialog({ open, onClose, products, customers, bu
         return;
       }
       if (!customerCheck.ok) {
-        alert(`⚠️ Заполните данные клиента!\n\nНужны имя и фамилия, номер телефона${isDebt ? ' и адрес' : ''}.`);
+        alert('⚠️ Заполните данные клиента!\n\nНужны имя и фамилия, номер телефона и адрес.');
         setSaving(false);
         return;
       }
@@ -535,7 +535,7 @@ export default function MultiSaleDialog({ open, onClose, products, customers, bu
             </div>
             <MandatoryCustomerPicker
               customers={customers}
-              requireAddress={isDebt}
+              requireAddress
               value={{ customer_id: customerId, name: customerName, phone: customerPhone, address: customerAddress }}
               onChange={(v) => { setCustomerId(v.customer_id); setCustomerName(v.name); setCustomerPhone(v.phone); setCustomerAddress(v.address || ''); }}
             />

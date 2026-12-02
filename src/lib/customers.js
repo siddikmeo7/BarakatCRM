@@ -18,6 +18,9 @@ export function nextCustomerCode(customers = []) {
   return `CL-${String(next).padStart(4, '0')}`;
 }
 
+// Слова имени в одном порядке — чтобы «Иван Иванов» и «Иванов Иван» считались одним клиентом
+const nameWords = (name = '') => normalizeName(name).split(' ').filter(Boolean).sort().join(' ');
+
 // Поиск клиента с такими же данными: сначала по телефону, затем по имени и фамилии
 export function findCustomerDuplicate({ name, phone } = {}, customers = []) {
   const phoneNorm = normalizePhone(phone);
@@ -29,6 +32,9 @@ export function findCustomerDuplicate({ name, phone } = {}, customers = []) {
   if (nameNorm.length >= 3) {
     const byName = customers.find(c => normalizeName(c.name) === nameNorm);
     if (byName) return byName;
+    const words = nameWords(name);
+    const byWords = customers.find(c => normalizeName(c.name).length >= 3 && nameWords(c.name) === words);
+    if (byWords) return byWords;
   }
   return null;
 }

@@ -241,7 +241,7 @@ export default function Sales() {
     : validateNewCustomer(
         { name: formData.customer_name, phone: formData.customer_phone, address: formData.customer_address },
         customers,
-        { requireAddress: !!formData.is_debt }
+        { requireAddress: true }
       );
 
   const handleSave = async () => {
@@ -259,7 +259,7 @@ export default function Sales() {
         return;
       }
       if (!customerCheck.ok) {
-        alert(`⚠️ Заполните данные клиента!\n\nНужны имя и фамилия, номер телефона${formData.is_debt ? ' и адрес' : ''}.`);
+        alert('⚠️ Заполните данные клиента!\n\nНужны имя и фамилия, номер телефона и адрес.');
         return;
       }
     }
@@ -1385,7 +1385,7 @@ export default function Sales() {
               </div>
               <MandatoryCustomerPicker
                 customers={customers}
-                requireAddress={!!formData.is_debt}
+                requireAddress
                 value={{ customer_id: formData.customer_id, name: formData.customer_name, phone: formData.customer_phone, address: formData.customer_address }}
                 onChange={(v) => setFormData({ ...formData, customer_id: v.customer_id, customer_name: v.name, customer_phone: v.phone, customer_address: v.address || '' })}
               />

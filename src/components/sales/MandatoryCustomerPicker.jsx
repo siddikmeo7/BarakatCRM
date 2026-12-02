@@ -192,7 +192,7 @@ export default function MandatoryCustomerPicker({ customers = [], value, onChang
           className="mt-1.5"
         />
         {requireAddress && !String(value.address || '').trim() && (
-          <p className="text-[11px] text-amber-600 mt-1">При продаже в долг адрес обязателен.</p>
+          <p className="text-[11px] text-amber-600 mt-1">Для нового клиента адрес обязателен.</p>
         )}
       </div>
 
