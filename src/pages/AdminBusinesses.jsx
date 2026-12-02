@@ -18,6 +18,7 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/u
 import SubscriptionStatusBadge from '@/components/subscription/SubscriptionStatusBadge';
 import SubscriptionActiveMark from '@/components/subscription/SubscriptionActiveMark';
 import BusinessEmployeesList from '@/components/admin/BusinessEmployeesList';
+import BusinessOverview from '@/components/admin/BusinessOverview';
 import { logSubscriptionEvent } from '@/lib/subscriptionLog';
 import BusinessSubscriptionActions from '@/components/subscription/BusinessSubscriptionActions';
 import PlanEditorCard from '@/components/subscription/PlanEditorCard';
@@ -32,6 +33,7 @@ export default function AdminBusinesses() {
   const [allWarehouses, setAllWarehouses] = useState([]);
   const [allCustomers, setAllCustomers] = useState([]);
   const [allEmployees, setAllEmployees] = useState([]);
+  const [allExpenses, setAllExpenses] = useState([]);
   const [loading, setLoading] = useState(true);
   const [isAdmin, setIsAdmin] = useState(false);
   const [search, setSearch] = useState('');
@@ -54,13 +56,14 @@ export default function AdminBusinesses() {
       
       setIsAdmin(true);
 
-      const [businessesData, salesData, productsData, warehousesData, customersData, employeesData] = await Promise.all([
+      const [businessesData, salesData, productsData, warehousesData, customersData, employeesData, expensesData] = await Promise.all([
         base44.entities.Business.list(),
         base44.entities.Sale.list(),
         base44.entities.Product.list(),
         base44.entities.Warehouse.list(),
         base44.entities.Customer.list(),
-        base44.entities.Employee.list()
+        base44.entities.Employee.list(),
+        base44.entities.Expense.list().catch(() => [])
       ]);
 
       setBusinesses(businessesData);
@@ -69,6 +72,7 @@ export default function AdminBusinesses() {
       setAllWarehouses(warehousesData);
       setAllCustomers(customersData);
       setAllEmployees(employeesData);
+      setAllExpenses(expensesData);
     } catch (error) {
       console.error('Error loading data:', error);
     } finally {
@@ -336,40 +340,19 @@ export default function AdminBusinesses() {
 
                 <FreeAccessPanel business={selectedBusiness} onChanged={reloadBusinesses} />
 
-                <div className="grid grid-cols-2 sm:grid-cols-4 gap-4">
-                  <div className="p-4 bg-slate-50 rounded-xl">
-                    <Package className="w-5 h-5 text-indigo-600 mb-2" />
-                    <p className="text-2xl font-bold text-slate-900">{stats.productsCount}</p>
-                    <p className="text-sm text-slate-500">Товаров</p>
-                  </div>
-                  <div className="p-4 bg-slate-50 rounded-xl">
-                    <ShoppingCart className="w-5 h-5 text-blue-600 mb-2" />
-                    <p className="text-2xl font-bold text-slate-900">{stats.salesCount}</p>
-                    <p className="text-sm text-slate-500">Продаж</p>
-                  </div>
-                  <div className="p-4 bg-slate-50 rounded-xl">
-                    <Users className="w-5 h-5 text-purple-600 mb-2" />
-                    <p className="text-2xl font-bold text-slate-900">{stats.customersCount}</p>
-                    <p className="text-sm text-slate-500">Клиентов</p>
-                  </div>
-                  <div className="p-4 bg-slate-50 rounded-xl">
-                    <Building2 className="w-5 h-5 text-cyan-600 mb-2" />
-                    <p className="text-2xl font-bold text-slate-900">{stats.warehousesCount}</p>
-                    <p className="text-sm text-slate-500">Складов</p>
-                  </div>
-                </div>
+                {/* Клиенты, оборот, склады, продажи с фильтрами и расходы */}
+                <BusinessOverview
+                  businessId={selectedBusiness.id}
+                  sales={allSales}
+                  products={allProducts}
+                  warehouses={allWarehouses}
+                  customers={allCustomers}
+                  expenses={allExpenses}
+                />
 
                 <BusinessEmployeesList employees={getBusinessEmployees(selectedBusiness.id)} />
 
                 <div className="grid grid-cols-2 sm:grid-cols-3 gap-4 p-4 bg-gradient-to-br from-indigo-50 to-purple-50 rounded-xl">
-                  <div>
-                    <p className="text-sm text-slate-500">Выручка</p>
-                    <p className="text-xl font-bold text-slate-900">{stats.revenue.toLocaleString()} с.</p>
-                  </div>
-                  <div>
-                    <p className="text-sm text-slate-500">Прибыль</p>
-                    <p className="text-xl font-bold text-emerald-600">{stats.profit.toLocaleString()} с.</p>
-                  </div>
                   <div>
                     <p className="text-sm text-slate-500">Долги клиентов</p>
                     <p className="text-xl font-bold text-orange-600">{stats.debt.toLocaleString()} с.</p>

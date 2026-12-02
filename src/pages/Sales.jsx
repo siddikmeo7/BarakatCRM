@@ -14,6 +14,7 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/u
 import { Checkbox } from '@/components/ui/checkbox';
 import CustomerSearchSelect from '@/components/search/CustomerSearchSelect';
 import MandatoryCustomerPicker from '@/components/sales/MandatoryCustomerPicker';
+import { validateNewCustomer, nextCustomerCode } from '@/lib/customers';
 import SaleDetailDialog from '@/components/sales/SaleDetailDialog';
 import MultiSaleDialog from '@/components/sales/MultiSaleDialog';
 import CustomerGroupedView from '@/components/sales/CustomerGroupedView';
@@ -234,6 +235,15 @@ export default function Sales() {
   // Stock validation — block sale if requested boxes exceed available stock
   const isOverStock = selectedProduct && (parseInt(formData.boxes_sold) || 0) > (selectedProduct.boxes_in_stock || 0);
 
+  // Проверка нового клиента: имя и фамилия, телефон, адрес (при продаже в долг)
+  const customerCheck = formData.customer_id
+    ? { ok: true, duplicate: null }
+    : validateNewCustomer(
+        { name: formData.customer_name, phone: formData.customer_phone, address: formData.customer_address },
+        customers,
+        { requireAddress: !!formData.is_debt }
+      );
+
   const handleSave = async () => {
     if (!formData.product_id || formData.boxes_sold < 1) return;
     if (selectedProduct && (parseInt(formData.boxes_sold) || 0) > (selectedProduct.boxes_in_stock || 0)) {
@@ -241,61 +251,53 @@ export default function Sales() {
       return;
     }
 
-    // Клиент обязателен — имя + телефон. Если не выбран из базы, создаём нового.
+    // Клиент обязателен. Существующий выбираем из базы, новый — заполняем все данные.
     const hasExistingCustomer = !!formData.customer_id;
-    const hasNewCustomerData = !hasExistingCustomer && (formData.customer_name || '').trim() && (formData.customer_phone || '').trim();
-    if (!hasExistingCustomer && !hasNewCustomerData) {
-      alert('⚠️ Укажите клиента!\n\nВведите имя и фамилию, а также номер телефона покупателя. Без клиента продажа невозможна.');
-      return;
+    if (!hasExistingCustomer) {
+      if (customerCheck.duplicate) {
+        alert(`⚠️ Клиент «${customerCheck.duplicate.name}» уже есть в базе!\n\nВыберите его из списка существующих клиентов — дубликат создать нельзя.`);
+        return;
+      }
+      if (!customerCheck.ok) {
+        alert(`⚠️ Заполните данные клиента!\n\nНужны имя и фамилия, номер телефона${formData.is_debt ? ' и адрес' : ''}.`);
+        return;
+      }
     }
 
-    // Резолвим клиента: существующий или создаём нового
-    // Защита от дублей: если не выбран существующий — сначала ищем по телефону
-    const _normPhone = (p = '') => String(p).replace(/\D/g, '');
     let resolvedCustomerId = formData.customer_id || '';
     let resolvedCustomerName = formData.customer_name || '';
     let resolvedCustomerPhone = formData.customer_phone || '';
-    if (!hasExistingCustomer) {
-      const phoneNorm = _normPhone(formData.customer_phone);
-      const existingByPhone = phoneNorm.length >= 7
-        ? customers.find(c => _normPhone(c.phone) === phoneNorm)
-        : null;
-      if (existingByPhone) {
-        // Уже есть такой клиент — используем его, не создаём дубль
-        resolvedCustomerId = existingByPhone.id;
-        resolvedCustomerName = existingByPhone.name;
-        resolvedCustomerPhone = existingByPhone.phone || '';
-      } else {
-        try {
-          const empForCustomer = window.__barakatEmployee;
-          const userForCustomer = await base44.auth.me();
-          const newCustomer = await base44.entities.Customer.create({
-            business_id: business.id,
-            name: (formData.customer_name || '').trim(),
-            phone: (formData.customer_phone || '').trim(),
-            address: formData.customer_address || '',
-            total_debt: 0,
-            total_paid: 0,
-            purchase_count: 0,
-            added_by_employee_id: empForCustomer?.id || '',
-            added_by_employee_name: empForCustomer?.name || '',
-            added_by_email: userForCustomer.email,
-            added_by_role: empForCustomer ? (empForCustomer.is_admin ? 'admin' : 'employee') : 'owner'
-          });
-          resolvedCustomerId = newCustomer.id;
-          resolvedCustomerName = newCustomer.name;
-          resolvedCustomerPhone = newCustomer.phone || (formData.customer_phone || '').trim();
-        } catch (e) {
-          console.error('Error creating customer:', e);
-          alert('Не удалось сохранить клиента. Проверьте имя и номер телефона.');
-          return;
-        }
-      }
-    } else {
+    if (hasExistingCustomer) {
       const existing = customers.find(c => c.id === resolvedCustomerId);
       if (existing) {
         resolvedCustomerName = existing.name;
         resolvedCustomerPhone = existing.phone || '';
+      }
+    } else {
+      try {
+        const empForCustomer = window.__barakatEmployee;
+        const userForCustomer = await base44.auth.me();
+        const newCustomer = await base44.entities.Customer.create({
+          business_id: business.id,
+          customer_code: nextCustomerCode(customers),
+          name: (formData.customer_name || '').trim(),
+          phone: (formData.customer_phone || '').trim(),
+          address: formData.customer_address || '',
+          total_debt: 0,
+          total_paid: 0,
+          purchase_count: 0,
+          added_by_employee_id: empForCustomer?.id || '',
+          added_by_employee_name: empForCustomer?.name || '',
+          added_by_email: userForCustomer.email,
+          added_by_role: empForCustomer ? (empForCustomer.is_admin ? 'admin' : 'employee') : 'owner'
+        });
+        resolvedCustomerId = newCustomer.id;
+        resolvedCustomerName = newCustomer.name;
+        resolvedCustomerPhone = newCustomer.phone || (formData.customer_phone || '').trim();
+      } catch (e) {
+        console.error('Error creating customer:', e);
+        alert('Не удалось сохранить клиента. Проверьте имя и номер телефона.');
+        return;
       }
     }
 
@@ -1383,18 +1385,10 @@ export default function Sales() {
               </div>
               <MandatoryCustomerPicker
                 customers={customers}
-                value={{ customer_id: formData.customer_id, name: formData.customer_name, phone: formData.customer_phone }}
-                onChange={(v) => setFormData({ ...formData, customer_id: v.customer_id, customer_name: v.name, customer_phone: v.phone })}
+                requireAddress={!!formData.is_debt}
+                value={{ customer_id: formData.customer_id, name: formData.customer_name, phone: formData.customer_phone, address: formData.customer_address }}
+                onChange={(v) => setFormData({ ...formData, customer_id: v.customer_id, customer_name: v.name, customer_phone: v.phone, customer_address: v.address || '' })}
               />
-              <div>
-                <Label>{t(lang,'sales_customer_address')}</Label>
-                <Input 
-                  value={formData.customer_address}
-                  onChange={(e) => setFormData({ ...formData, customer_address: e.target.value })}
-                  placeholder={t(lang,'sales_not_specified')}
-                  className="mt-1.5"
-                />
-              </div>
             </div>
 
             {formData.is_debt && (
@@ -1471,7 +1465,7 @@ export default function Sales() {
             </Button>
             <Button
               onClick={handleSave}
-              disabled={saving || !formData.product_id || formData.boxes_sold < 1 || isOverStock || (!formData.customer_id && (!(formData.customer_name || '').trim() || !(formData.customer_phone || '').trim()))}
+              disabled={saving || !formData.product_id || formData.boxes_sold < 1 || isOverStock || !customerCheck.ok}
               className="bg-indigo-600 hover:bg-indigo-700"
             >
               {saving ? <Loader2 className="w-4 h-4 animate-spin" /> : t(lang,'sales_sell_btn')}

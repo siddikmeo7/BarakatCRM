@@ -15,6 +15,7 @@ import CustomerDetail from '@/components/customers/CustomerDetail';
 import ImportContactsDialog from '@/components/customers/ImportContactsDialog';
 import { useEmployeeAccess } from '@/components/permissions/useEmployeeAccess';
 import { buildCustomerDebtReminder, sendWhatsApp } from '@/lib/customerNotify';
+import { nextCustomerCode } from '@/lib/customers';
 import { startOfDay, isToday } from 'date-fns';
 
 const PAGE_SIZE = 20;
@@ -145,6 +146,7 @@ export default function Customers() {
       await base44.entities.Customer.create({
         ...data,
         ...userContext,
+        customer_code: nextCustomerCode(customers),
         total_debt: 0,
         total_paid: 0,
         purchase_count: 0
@@ -156,9 +158,11 @@ export default function Customers() {
 
   const handleImportContacts = async (selected) => {
     const userContext = getCurrentUserContext();
+    const pool = [...customers];
     for (const c of selected) {
-      await base44.entities.Customer.create({
+      const created = await base44.entities.Customer.create({
         business_id: business.id,
+        customer_code: nextCustomerCode(pool),
         name: c.name,
         phone: c.phone,
         email: c.email || '',
@@ -169,6 +173,7 @@ export default function Customers() {
         total_paid: 0,
         purchase_count: 0
       });
+      pool.push(created);
     }
     await loadData();
   };
@@ -353,6 +358,7 @@ export default function Customers() {
           onSave={handleSave}
           editingCustomer={editingCustomer}
           business={business}
+          customers={customers}
         />
       </PullToRefresh>
     );
@@ -577,6 +583,7 @@ export default function Customers() {
           onSave={handleSave}
           editingCustomer={editingCustomer}
           business={business}
+          customers={customers}
         />
 
         {/* Import from phone contacts */}

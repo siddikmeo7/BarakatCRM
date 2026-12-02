@@ -72,6 +72,7 @@ export default function Products() {
   const savingRef = useRef(false); // защита от двойного сохранения
   const loadCalledRef = useRef(false); // защита от двойной загрузки данных
   const [duplicateProduct, setDuplicateProduct] = useState(null); // найденный дубликат
+  const [typeConfirmed, setTypeConfirmed] = useState(false); // тип товара подтверждён перед сохранением
   const [search, setSearch] = useState('');
   const [filterType, setFilterType] = useState('all');
   const [filterWarehouse, setFilterWarehouse] = useState('all');
@@ -242,6 +243,7 @@ export default function Products() {
 
   const handleOpenDialog = (product = null) => {
     setDuplicateProduct(null);
+    setTypeConfirmed(!!product); // для существующего товара тип уже подтверждён
     if (product) {
       setEditingProduct(product);
       setFormData({
@@ -1400,21 +1402,49 @@ export default function Products() {
               </div>
             )}
 
-            <div className="grid grid-cols-2 gap-4">
-              <SearchableSelect
-                label={t(lang,'prod_type')}
-                options={allProductTypes}
-                value={formData.product_type}
-                onChange={(v) => setFormData({ ...formData, product_type: v })}
-                placeholder={t(lang,'prod_search_type')}
-              />
-              <SearchableSelect
-                label={t(lang,'prod_color')}
-                options={allColors}
-                value={formData.color}
-                onChange={(v) => setFormData({ ...formData, color: v })}
-                placeholder={t(lang,'prod_search_color')}
-              />
+            {/* Тип товара: подсвечен, пока тип не подтверждён — сохранить нельзя */}
+            <div className={`rounded-2xl border-2 p-3 transition-all ${!editingProduct && !typeConfirmed ? 'border-amber-400 bg-amber-50 dark:bg-amber-900/20' : 'border-emerald-200 dark:border-emerald-800 bg-emerald-50/40 dark:bg-emerald-900/10'}`}>
+              <div className="flex items-center justify-between gap-2 mb-2">
+                <p className="text-[11px] font-bold uppercase tracking-wide text-slate-500 dark:text-slate-400">
+                  Тип товара — проверьте и подтвердите
+                </p>
+                {!editingProduct && (
+                  typeConfirmed ? (
+                    <span className="inline-flex items-center gap-1 px-2 py-1 rounded-full bg-emerald-600 text-white text-[11px] font-semibold">
+                      <CheckCheck className="w-3 h-3" /> Подтверждено
+                    </span>
+                  ) : (
+                    <button
+                      type="button"
+                      onClick={() => setTypeConfirmed(true)}
+                      className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-amber-500 hover:bg-amber-600 text-white text-[11px] font-semibold transition-colors"
+                    >
+                      Подтвердить тип
+                    </button>
+                  )
+                )}
+              </div>
+              <div className="grid grid-cols-2 gap-4">
+                <SearchableSelect
+                  label={t(lang,'prod_type')}
+                  options={allProductTypes}
+                  value={formData.product_type}
+                  onChange={(v) => { setFormData({ ...formData, product_type: v }); setTypeConfirmed(!!editingProduct); }}
+                  placeholder={t(lang,'prod_search_type')}
+                />
+                <SearchableSelect
+                  label={t(lang,'prod_color')}
+                  options={allColors}
+                  value={formData.color}
+                  onChange={(v) => setFormData({ ...formData, color: v })}
+                  placeholder={t(lang,'prod_search_color')}
+                />
+              </div>
+              {!editingProduct && !typeConfirmed && (
+                <p className="text-[11px] text-amber-700 dark:text-amber-300 mt-2">
+                  Выберите тип товара и нажмите «Подтвердить тип» — после этого можно добавить товар.
+                </p>
+              )}
             </div>
 
             <div className="grid grid-cols-3 gap-4">
@@ -1647,7 +1677,7 @@ export default function Products() {
             {!duplicateProduct && (
               <Button
                 onClick={handleSave}
-                disabled={savingRef.current || !formData.brand || !formData.model || (formData.is_consignment && !formData.owner_name)}
+                disabled={savingRef.current || !formData.brand || !formData.model || (!editingProduct && !typeConfirmed) || (formData.is_consignment && !formData.owner_name)}
                 className="bg-indigo-600 hover:bg-indigo-700"
               >
                 {saving ? <Loader2 className="w-4 h-4 animate-spin" /> : editingProduct ? t(lang,'prod_save') : t(lang,'prod_add')}

@@ -1,24 +1,21 @@
 import React, { useMemo, useState } from 'react';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
-import { Search, UserPlus, UserCheck, Phone, X, AlertTriangle, Users } from 'lucide-react';
-
-// Нормализация телефона — только цифры (для сравнения на дубликаты)
-export const normalizePhone = (p = '') => String(p).replace(/\D/g, '');
+import { Search, UserPlus, UserCheck, Phone, MapPin, X, AlertTriangle, Users } from 'lucide-react';
+import { normalizePhone, isFullName, findCustomerDuplicate } from '@/lib/customers';
 
 /**
  * Обязательный выбор клиента при продаже.
- * - Имя + телефон обязательны.
- * - Кнопка «Выбрать существующего клиента» видна сразу — открывает список/поиск.
- * - Авто-проверка дубликатов: при вводе имени+телефона система ищет совпадение
- *   в базе. Если найден — показывает предупреждение и предлагает выбрать его.
- * - Не создаёт дублей: при сохранении родитель тоже проверяет по телефону.
+ * - Новый клиент: имя и фамилия, телефон, адрес (если требуется при продаже в долг).
+ * - Если такие данные уже есть в базе — показываем красным и предлагаем выбрать существующего.
+ * - Если клиент уже зарегистрирован — данные показываются готовыми, менять ничего не нужно.
  * Props:
  *  - customers: список клиентов бизнеса
- *  - value: { customer_id, name, phone }
- *  - onChange({ customer_id, name, phone })
+ *  - value: { customer_id, name, phone, address }
+ *  - onChange({ customer_id, name, phone, address })
+ *  - requireAddress: адрес обязателен (продажа в долг новому клиенту)
  */
-export default function MandatoryCustomerPicker({ customers, value, onChange }) {
+export default function MandatoryCustomerPicker({ customers = [], value, onChange, requireAddress = false }) {
   const [search, setSearch] = useState('');
   const [showExisting, setShowExisting] = useState(false);
 
@@ -38,43 +35,48 @@ export default function MandatoryCustomerPicker({ customers, value, onChange }) 
   }, [search, customers]);
 
   const selectExisting = (c) => {
-    onChange({ customer_id: c.id, name: c.name, phone: c.phone || '' });
+    onChange({ customer_id: c.id, name: c.name, phone: c.phone || '', address: c.address || value.address || '' });
     setSearch('');
     setShowExisting(false);
   };
 
   const clearSelection = () => {
-    onChange({ customer_id: '', name: '', phone: '' });
+    onChange({ customer_id: '', name: '', phone: '', address: '' });
     setSearch('');
   };
 
-  // Проверка на дубликат при вводе нового клиента (по нормализованному телефону)
-  const duplicateByPhone = useMemo(() => {
-    const phone = normalizePhone(value.phone);
-    if (phone.length < 7) return null; // слишком короткий — игнорируем
-    return customers.find(c => normalizePhone(c.phone) === phone) || null;
-  }, [value.phone, customers]);
+  const duplicate = useMemo(
+    () => findCustomerDuplicate({ name: value.name, phone: value.phone }, customers),
+    [value.name, value.phone, customers]
+  );
 
-  const duplicateByName = useMemo(() => {
-    const name = (value.name || '').trim().toLowerCase();
-    if (name.length < 3) return null;
-    return customers.find(c =>
-      (c.name || '').trim().toLowerCase() === name &&
-      !duplicateByPhone // не дублируем предупреждение
-    ) || null;
-  }, [value.name, customers, duplicateByPhone]);
+  const nameFilled = (value.name || '').trim();
+  const phoneFilled = (value.phone || '').trim();
+  const nameInvalid = nameFilled.length > 0 && !isFullName(nameFilled);
+  const phoneInvalid = phoneFilled.length > 0 && normalizePhone(phoneFilled).length < 7;
 
-  // Выбран существующий клиент
+  // Выбран существующий клиент — данные уже в системе, ничего вводить не нужно
   if (resolved) {
     return (
-      <div className="p-3 rounded-xl bg-emerald-50 dark:bg-emerald-900/20 border border-emerald-200 dark:border-emerald-800 flex items-center gap-3">
+      <div className="p-3 rounded-xl bg-emerald-50 dark:bg-emerald-900/20 border border-emerald-200 dark:border-emerald-800 flex items-start gap-3">
         <div className="w-10 h-10 rounded-full bg-emerald-500 flex items-center justify-center flex-shrink-0">
           <UserCheck className="w-5 h-5 text-white" />
         </div>
-        <div className="flex-1 min-w-0">
+        <div className="flex-1 min-w-0 space-y-1">
           <p className="font-semibold text-slate-900 dark:text-white text-sm truncate">{resolved.name}</p>
           <p className="text-xs text-slate-500 flex items-center gap-1 truncate">
-            <Phone className="w-3 h-3" /> {resolved.phone || '—'}
+            <Phone className="w-3 h-3 flex-shrink-0" /> {resolved.phone || '—'}
+          </p>
+          {resolved.address && (
+            <p className="text-xs text-slate-500 flex items-center gap-1 truncate">
+              <MapPin className="w-3 h-3 flex-shrink-0" /> {resolved.address}
+            </p>
+          )}
+          {resolved.customer_code && (
+            <p className="text-[11px] font-semibold text-emerald-700 dark:text-emerald-300">{resolved.customer_code}</p>
+          )}
+          <p className="text-[11px] text-emerald-700 dark:text-emerald-300">
+            Клиент уже в системе — данные менять не нужно.
           </p>
         </div>
         <button
@@ -89,13 +91,9 @@ export default function MandatoryCustomerPicker({ customers, value, onChange }) 
     );
   }
 
-  const nameFilled = (value.name || '').trim();
-  const phoneFilled = (value.phone || '').trim();
-  const hasDuplicate = !!(duplicateByPhone || duplicateByName);
-
   return (
     <div className="space-y-3">
-      {/* Кнопка выбора существующего клиента — видна сразу */}
+      {/* Кнопка выбора существующего клиента */}
       {!showExisting && (
         <button
           type="button"
@@ -134,7 +132,7 @@ export default function MandatoryCustomerPicker({ customers, value, onChange }) 
                 </div>
                 <div className="flex-1 min-w-0">
                   <p className="text-sm font-medium text-slate-900 dark:text-white truncate">{c.name}</p>
-                  <p className="text-xs text-slate-500">{c.phone}</p>
+                  <p className="text-xs text-slate-500 truncate">{c.phone}{c.address ? ` · ${c.address}` : ''}</p>
                 </div>
                 <UserCheck className="w-4 h-4 text-emerald-500 flex-shrink-0" />
               </div>
@@ -164,8 +162,11 @@ export default function MandatoryCustomerPicker({ customers, value, onChange }) 
           value={value.name}
           onChange={(e) => onChange({ ...value, customer_id: '', name: e.target.value })}
           placeholder="Введите имя и фамилию"
-          className="mt-1.5"
+          className={`mt-1.5 ${(nameInvalid || duplicate) ? 'border-red-500 focus-visible:ring-red-500' : ''}`}
         />
+        {nameInvalid && (
+          <p className="text-[11px] text-red-600 mt-1">Укажите имя и фамилию — минимум два слова.</p>
+        )}
       </div>
       <div>
         <Label>Телефон клиента <span className="text-red-500">*</span></Label>
@@ -173,32 +174,45 @@ export default function MandatoryCustomerPicker({ customers, value, onChange }) 
           value={value.phone}
           onChange={(e) => onChange({ ...value, customer_id: '', phone: e.target.value })}
           placeholder="+992 XXX XX XX XX"
-          className="mt-1.5"
+          className={`mt-1.5 ${phoneInvalid ? 'border-red-500 focus-visible:ring-red-500' : ''}`}
           inputMode="tel"
         />
+        {phoneInvalid && (
+          <p className="text-[11px] text-red-600 mt-1">Введите полный номер телефона.</p>
+        )}
+      </div>
+      <div>
+        <Label>
+          Адрес клиента {requireAddress && <span className="text-red-500">*</span>}
+        </Label>
+        <Input
+          value={value.address || ''}
+          onChange={(e) => onChange({ ...value, customer_id: '', address: e.target.value })}
+          placeholder="Город, улица, дом"
+          className="mt-1.5"
+        />
+        {requireAddress && !String(value.address || '').trim() && (
+          <p className="text-[11px] text-amber-600 mt-1">При продаже в долг адрес обязателен.</p>
+        )}
       </div>
 
-      {/* Предупреждение о дубликате */}
-      {hasDuplicate && (
-        <div className="flex items-start gap-2 p-3 rounded-xl bg-amber-50 dark:bg-amber-900/20 border border-amber-200 dark:border-amber-800">
-          <AlertTriangle className="w-4 h-4 text-amber-500 mt-0.5 flex-shrink-0" />
+      {/* Дубликат: такие данные уже есть — создавать нового нельзя */}
+      {duplicate && (
+        <div className="flex items-start gap-2 p-3 rounded-xl bg-red-50 dark:bg-red-900/20 border-2 border-red-400">
+          <AlertTriangle className="w-4 h-4 text-red-500 mt-0.5 flex-shrink-0" />
           <div className="flex-1 min-w-0">
-            <p className="text-xs font-semibold text-amber-700 dark:text-amber-300">
-              Такой клиент уже существует в базе
+            <p className="text-xs font-bold text-red-700 dark:text-red-300">
+              Такой клиент уже существует в системе
             </p>
-            {duplicateByPhone && (
-              <p className="text-xs text-amber-600 dark:text-amber-400 mt-0.5">
-                {duplicateByPhone.name} · {duplicateByPhone.phone}
-              </p>
-            )}
-            {duplicateByName && !duplicateByPhone && (
-              <p className="text-xs text-amber-600 dark:text-amber-400 mt-0.5">
-                {duplicateByName.name} · {duplicateByName.phone || '—'}
-              </p>
-            )}
+            <p className="text-xs text-red-600 dark:text-red-400 mt-0.5">
+              {duplicate.name} · {duplicate.phone || '—'}
+            </p>
+            <p className="text-[11px] text-red-500 mt-0.5">
+              Дубликат создать нельзя — выберите существующего клиента.
+            </p>
             <button
               type="button"
-              onClick={() => selectExisting(duplicateByPhone || duplicateByName)}
+              onClick={() => selectExisting(duplicate)}
               className="mt-1.5 text-xs font-semibold text-indigo-600 dark:text-indigo-300 hover:underline"
             >
               Выбрать этого клиента →
@@ -208,7 +222,7 @@ export default function MandatoryCustomerPicker({ customers, value, onChange }) 
       )}
 
       {/* Подсказка о новом клиенте */}
-      {nameFilled && !hasDuplicate && (
+      {nameFilled && !duplicate && !nameInvalid && !phoneInvalid && (
         <div className="flex items-start gap-2 p-2.5 rounded-lg bg-amber-50/60 dark:bg-amber-900/20 border border-amber-200/60 dark:border-amber-800/60">
           <UserPlus className="w-4 h-4 text-amber-500 mt-0.5 flex-shrink-0" />
           <p className="text-xs text-amber-700 dark:text-amber-300">

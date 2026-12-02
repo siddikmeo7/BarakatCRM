@@ -5,9 +5,10 @@ import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Textarea } from '@/components/ui/textarea';
 import PhoneInput from '@/components/ui/PhoneInput';
-import { Loader2, UserPlus } from 'lucide-react';
+import { Loader2, UserPlus, AlertTriangle } from 'lucide-react';
+import { findCustomerDuplicate } from '@/lib/customers';
 
-export default function CustomerForm({ open, onClose, onSave, editingCustomer, business }) {
+export default function CustomerForm({ open, onClose, onSave, editingCustomer, business, customers = [] }) {
   const [saving, setSaving] = useState(false);
   const [formData, setFormData] = useState(() => editingCustomer ? {
     name: editingCustomer.name || '',
@@ -48,6 +49,15 @@ export default function CustomerForm({ open, onClose, onSave, editingCustomer, b
     }
   }, [open, editingCustomer]);
 
+  // Дубликат: клиент с таким именем и фамилией или телефоном уже есть в системе
+  const duplicate = React.useMemo(() => {
+    if (editingCustomer) return null;
+    const name = (formData.name || '').trim();
+    const phone = (formData.phone || '').trim();
+    if (name.length < 3 && phone.replace(/\D/g, '').length < 7) return null;
+    return findCustomerDuplicate({ name, phone }, customers);
+  }, [formData.name, formData.phone, customers, editingCustomer]);
+
   const handleSave = async () => {
     setSaving(true);
     try {
@@ -74,12 +84,12 @@ export default function CustomerForm({ open, onClose, onSave, editingCustomer, b
         </DialogHeader>
         <div className="grid gap-3.5 py-2">
           <div>
-            <Label className="text-sm font-medium">Имя клиента *</Label>
+            <Label className="text-sm font-medium">Имя и фамилия клиента *</Label>
             <Input
               value={formData.name}
               onChange={e => setFormData({ ...formData, name: e.target.value })}
               placeholder="Иван Иванов"
-              className="mt-1.5"
+              className={`mt-1.5 ${duplicate ? 'border-red-500 focus-visible:ring-red-500' : ''}`}
             />
           </div>
           <div>
@@ -87,9 +97,24 @@ export default function CustomerForm({ open, onClose, onSave, editingCustomer, b
             <PhoneInput
               value={formData.phone}
               onChange={phone => setFormData({ ...formData, phone })}
-              className="mt-1.5"
+              className={`mt-1.5 ${duplicate ? 'border-red-500' : ''}`}
             />
           </div>
+
+          {duplicate && (
+            <div className="flex items-start gap-2 p-3 rounded-xl bg-red-50 dark:bg-red-900/20 border-2 border-red-400">
+              <AlertTriangle className="w-4 h-4 text-red-500 mt-0.5 flex-shrink-0" />
+              <div className="flex-1 min-w-0">
+                <p className="text-sm font-semibold text-red-700 dark:text-red-300">Такой клиент уже есть в системе</p>
+                <p className="text-xs text-red-600 dark:text-red-400 mt-0.5">
+                  {duplicate.name} · {duplicate.phone || '—'}{duplicate.customer_code ? ` · ${duplicate.customer_code}` : ''}
+                </p>
+                <p className="text-xs text-red-500 mt-0.5">
+                  Измените имя или телефон, либо откройте существующего клиента в разделе «Клиенты».
+                </p>
+              </div>
+            </div>
+          )}
 
           {/* Toggle for separate messenger numbers */}
           <label className="flex items-center gap-2 cursor-pointer">
@@ -171,13 +196,15 @@ export default function CustomerForm({ open, onClose, onSave, editingCustomer, b
         ) : (
         <div className="flex justify-end gap-3 pt-2 border-t border-slate-100">
           <Button variant="outline" onClick={onClose}>Отмена</Button>
-          <Button
-            onClick={handleSave}
-            disabled={!formData.name || !formData.phone}
-            className="bg-indigo-600 hover:bg-indigo-700"
-          >
-            {editingCustomer ? 'Сохранить' : 'Добавить'}
-          </Button>
+          {!duplicate && (
+            <Button
+              onClick={handleSave}
+              disabled={!formData.name || !formData.phone}
+              className="bg-indigo-600 hover:bg-indigo-700"
+            >
+              {editingCustomer ? 'Сохранить' : 'Добавить'}
+            </Button>
+          )}
         </div>
         )}
       </DialogContent>

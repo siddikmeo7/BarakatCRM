@@ -6,6 +6,7 @@ import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Checkbox } from '@/components/ui/checkbox';
 import MandatoryCustomerPicker from '@/components/sales/MandatoryCustomerPicker';
+import { validateNewCustomer, nextCustomerCode } from '@/lib/customers';
 import SaleNotifyChannels from '@/components/sales/SaleNotifyChannels';
 import { buildSaleMessage, notifyCustomerChannels } from '@/lib/customerNotify';
 import { Plus, Trash2, Package, Search, Loader2, ShoppingCart, AlertTriangle, Users, Clock } from 'lucide-react';
@@ -135,7 +136,16 @@ export default function MultiSaleDialog({ open, onClose, products, customers, bu
 
   const hasStockError = items.some(isItemOverStock);
 
-  const canSave = items.some(i => i.product_id && parseInt(i.boxes_sold) >= 1) && (customerId || (customerName.trim() && customerPhone.trim())) && !hasStockError;
+  // Проверка нового клиента: имя и фамилия, телефон, адрес (при продаже в долг)
+  const customerCheck = customerId
+    ? { ok: true, duplicate: null }
+    : validateNewCustomer(
+        { name: customerName, phone: customerPhone, address: customerAddress },
+        customers,
+        { requireAddress: isDebt }
+      );
+
+  const canSave = items.some(i => i.product_id && parseInt(i.boxes_sold) >= 1) && customerCheck.ok && !hasStockError;
 
   const handleSave = async () => {
     const validItems = items.filter(i => i.product_id && parseInt(i.boxes_sold) >= 1);
@@ -155,59 +165,52 @@ export default function MultiSaleDialog({ open, onClose, products, customers, bu
     setSaving(true);
     const partialPay = isDebt ? parseFloat(partialPayment) || 0 : 0;
 
-    // Резолвим клиента: существующий или создаём нового
-    // Защита от дублей: если не выбран существующий — сначала ищем по телефону
-    const _normPhone = (p = '') => String(p).replace(/\D/g, '');
+    // Резолвим клиента: существующий или новый с полными данными
     let resolvedCustomerId = customerId || '';
     let resolvedCustomerName = customerName || '';
     let resolvedCustomerPhone = customerPhone || '';
-    if (!resolvedCustomerId) {
-      if (!customerName.trim() || !customerPhone.trim()) {
-        alert('⚠️ Укажите клиента!\n\nВведите имя и фамилию, а также номер телефона покупателя. Без клиента продажа невозможна.');
-        setSaving(false);
-        return;
-      }
-      const phoneNorm = _normPhone(customerPhone);
-      const existingByPhone = phoneNorm.length >= 7
-        ? customers.find(c => _normPhone(c.phone) === phoneNorm)
-        : null;
-      if (existingByPhone) {
-        // Уже есть такой клиент — используем его, не создаём дубль
-        resolvedCustomerId = existingByPhone.id;
-        resolvedCustomerName = existingByPhone.name;
-        resolvedCustomerPhone = existingByPhone.phone || customerPhone;
-      } else {
-        try {
-          const emp = window.__barakatEmployee;
-          const user = await base44.auth.me();
-          const newCustomer = await base44.entities.Customer.create({
-            business_id: business.id,
-            name: customerName.trim(),
-            phone: customerPhone.trim(),
-            address: customerAddress || '',
-            total_debt: 0,
-            total_paid: 0,
-            purchase_count: 0,
-            added_by_employee_id: emp?.id || '',
-            added_by_employee_name: emp?.name || '',
-            added_by_email: user.email,
-            added_by_role: emp ? (emp.is_admin ? 'admin' : 'employee') : 'owner'
-          });
-          resolvedCustomerId = newCustomer.id;
-          resolvedCustomerName = newCustomer.name;
-          resolvedCustomerPhone = newCustomer.phone || customerPhone;
-        } catch (e) {
-          console.error('Error creating customer:', e);
-          alert('Не удалось сохранить клиента. Проверьте имя и номер телефона.');
-          setSaving(false);
-          return;
-        }
-      }
-    } else {
+    if (resolvedCustomerId) {
       const existing = customers.find(c => c.id === resolvedCustomerId);
       if (existing) {
         resolvedCustomerName = existing.name;
         resolvedCustomerPhone = existing.phone || '';
+      }
+    } else {
+      if (customerCheck.duplicate) {
+        alert(`⚠️ Клиент «${customerCheck.duplicate.name}» уже есть в базе!\n\nВыберите его из списка существующих клиентов — дубликат создать нельзя.`);
+        setSaving(false);
+        return;
+      }
+      if (!customerCheck.ok) {
+        alert(`⚠️ Заполните данные клиента!\n\nНужны имя и фамилия, номер телефона${isDebt ? ' и адрес' : ''}.`);
+        setSaving(false);
+        return;
+      }
+      try {
+        const emp = window.__barakatEmployee;
+        const user = await base44.auth.me();
+        const newCustomer = await base44.entities.Customer.create({
+          business_id: business.id,
+          customer_code: nextCustomerCode(customers),
+          name: customerName.trim(),
+          phone: customerPhone.trim(),
+          address: customerAddress || '',
+          total_debt: 0,
+          total_paid: 0,
+          purchase_count: 0,
+          added_by_employee_id: emp?.id || '',
+          added_by_employee_name: emp?.name || '',
+          added_by_email: user.email,
+          added_by_role: emp ? (emp.is_admin ? 'admin' : 'employee') : 'owner'
+        });
+        resolvedCustomerId = newCustomer.id;
+        resolvedCustomerName = newCustomer.name;
+        resolvedCustomerPhone = newCustomer.phone || customerPhone;
+      } catch (e) {
+        console.error('Error creating customer:', e);
+        alert('Не удалось сохранить клиента. Проверьте имя и номер телефона.');
+        setSaving(false);
+        return;
       }
     }
 
@@ -532,18 +535,10 @@ export default function MultiSaleDialog({ open, onClose, products, customers, bu
             </div>
             <MandatoryCustomerPicker
               customers={customers}
-              value={{ customer_id: customerId, name: customerName, phone: customerPhone }}
-              onChange={(v) => { setCustomerId(v.customer_id); setCustomerName(v.name); setCustomerPhone(v.phone); }}
+              requireAddress={isDebt}
+              value={{ customer_id: customerId, name: customerName, phone: customerPhone, address: customerAddress }}
+              onChange={(v) => { setCustomerId(v.customer_id); setCustomerName(v.name); setCustomerPhone(v.phone); setCustomerAddress(v.address || ''); }}
             />
-            <div>
-              <Label>{t(lang, 'sales_customer_address')}</Label>
-              <Input
-                value={customerAddress}
-                onChange={(e) => setCustomerAddress(e.target.value)}
-                placeholder={t(lang, 'sales_not_specified')}
-                className="mt-1.5"
-              />
-            </div>
           </div>
 
           {isDebt && (

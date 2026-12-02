@@ -400,7 +400,14 @@ export default function CustomerDetail({ customer, onBack, onEdit, onDelete, bus
         </div>
         <div className="flex-1 min-w-0">
           <h1 className="text-[15px] font-semibold leading-tight text-slate-900 dark:text-white truncate">{c.name}</h1>
-          <p className="text-[11px] text-slate-400 truncate">{can('view_customer_contacts') ? c.phone : '•••'}</p>
+          <p className="text-[11px] text-slate-400 truncate flex items-center gap-1.5">
+            {c.customer_code && (
+              <span className="px-1.5 py-0.5 rounded bg-indigo-50 dark:bg-indigo-900/30 text-indigo-600 dark:text-indigo-300 font-semibold text-[10px] flex-shrink-0">
+                {c.customer_code}
+              </span>
+            )}
+            <span className="truncate">{can('view_customer_contacts') ? c.phone : '•••'}</span>
+          </p>
         </div>
         {can('manage_customers') && (
           <button onClick={() => onEdit(c)} title="Изменить клиента" className="p-1.5 rounded-lg text-slate-400 hover:text-slate-700 hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors">
