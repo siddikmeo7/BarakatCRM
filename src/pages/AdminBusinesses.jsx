@@ -23,6 +23,7 @@ import { logSubscriptionEvent } from '@/lib/subscriptionLog';
 import BusinessSubscriptionActions from '@/components/subscription/BusinessSubscriptionActions';
 import PlanEditorCard from '@/components/subscription/PlanEditorCard';
 import FreeAccessPanel from '@/components/subscription/FreeAccessPanel';
+import PlatformAdminsPanel from '@/components/admin/PlatformAdminsPanel';
 
 import { isPlatformAdmin } from '@/lib/platformAdmin';
 
@@ -182,6 +183,8 @@ export default function AdminBusinesses() {
         title="Управление бизнесами"
         subtitle={`${businesses.length} зарегистрированных бизнесов`}
       />
+
+      <PlatformAdminsPanel />
 
       <PlanEditorCard />
 
