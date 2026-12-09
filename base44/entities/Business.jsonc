@@ -211,6 +211,9 @@
     "owner_email"
   ],
   "rls": {
+    "create": {
+      "created_by_id": "{{user.id}}"
+    },
     "read": {
       "$or": [
         {
@@ -221,12 +224,11 @@
         },
         {
           "user_condition": {
-            "data.is_platform_admin": true
+            "role": "admin"
           }
         }
       ]
     },
-    "create": {},
     "update": {
       "$or": [
         {
@@ -234,7 +236,7 @@
         },
         {
           "user_condition": {
-            "data.is_platform_admin": true
+            "role": "admin"
           }
         }
       ]
@@ -246,7 +248,7 @@
         },
         {
           "user_condition": {
-            "data.is_platform_admin": true
+            "role": "admin"
           }
         }
       ]

@@ -55,18 +55,6 @@
     "page"
   ],
   "rls": {
-    "read": {
-      "$or": [
-        {
-          "data.business_id": "{{user.data.business_id}}"
-        },
-        {
-          "user_condition": {
-            "data.is_platform_admin": true
-          }
-        }
-      ]
-    },
     "create": {
       "$or": [
         {
@@ -74,7 +62,19 @@
         },
         {
           "user_condition": {
-            "data.is_platform_admin": true
+            "role": "admin"
+          }
+        }
+      ]
+    },
+    "read": {
+      "$or": [
+        {
+          "data.business_id": "{{user.data.business_id}}"
+        },
+        {
+          "user_condition": {
+            "role": "admin"
           }
         }
       ]
@@ -86,7 +86,7 @@
         },
         {
           "user_condition": {
-            "data.is_platform_admin": true
+            "role": "admin"
           }
         }
       ]
@@ -98,7 +98,7 @@
         },
         {
           "user_condition": {
-            "data.is_platform_admin": true
+            "role": "admin"
           }
         }
       ]

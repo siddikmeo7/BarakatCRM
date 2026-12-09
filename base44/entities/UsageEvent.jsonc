@@ -44,18 +44,6 @@
     "occurred_at"
   ],
   "rls": {
-    "read": {
-      "$or": [
-        {
-          "data.business_id": "{{user.data.business_id}}"
-        },
-        {
-          "user_condition": {
-            "data.is_platform_admin": true
-          }
-        }
-      ]
-    },
     "create": {
       "$or": [
         {
@@ -63,19 +51,31 @@
         },
         {
           "user_condition": {
-            "data.is_platform_admin": true
+            "role": "admin"
+          }
+        }
+      ]
+    },
+    "read": {
+      "$or": [
+        {
+          "data.business_id": "{{user.data.business_id}}"
+        },
+        {
+          "user_condition": {
+            "role": "admin"
           }
         }
       ]
     },
     "update": {
       "user_condition": {
-        "data.is_platform_admin": true
+        "role": "admin"
       }
     },
     "delete": {
       "user_condition": {
-        "data.is_platform_admin": true
+        "role": "admin"
       }
     }
   }

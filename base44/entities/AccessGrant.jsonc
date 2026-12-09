@@ -50,6 +50,11 @@
     "scope"
   ],
   "rls": {
+    "create": {
+      "user_condition": {
+        "role": "admin"
+      }
+    },
     "read": {
       "$or": [
         {
@@ -60,24 +65,19 @@
         },
         {
           "user_condition": {
-            "data.is_platform_admin": true
+            "role": "admin"
           }
         }
       ]
     },
-    "create": {
-      "user_condition": {
-        "data.is_platform_admin": true
-      }
-    },
     "update": {
       "user_condition": {
-        "data.is_platform_admin": true
+        "role": "admin"
       }
     },
     "delete": {
       "user_condition": {
-        "data.is_platform_admin": true
+        "role": "admin"
       }
     }
   }
