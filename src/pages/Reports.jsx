@@ -145,7 +145,7 @@ export default function Reports() {
         if (d < startOfDay(dateRange.from)) return false;
         if (dateRange?.to && d > endOfDay(dateRange.to)) return false;
       }
-      if (selectedEmployee !== 'all' && s.created_by !== selectedEmployee) return false;
+      if (selectedEmployee !== 'all' && s.seller_email !== selectedEmployee) return false;
       if (selectedProduct !== 'all' && s.product_id !== selectedProduct) return false;
       if (saleType === 'cash' && s.is_debt) return false;
       if (saleType === 'debt' && !s.is_debt) return false;
@@ -186,7 +186,7 @@ export default function Reports() {
   const employeeStats = useMemo(() => {
     const map = {};
     filteredSales.forEach(s => {
-      const email = s.created_by || 'unknown';
+      const email = s.seller_email || 'unknown';
       if (!map[email]) map[email] = { email, revenue: 0, profit: 0, boxes: 0, count: 0, debtCount: 0 };
       map[email].revenue += s.total_amount || 0;
       map[email].profit += s.profit || 0;
@@ -291,10 +291,14 @@ export default function Reports() {
       const tableS = 'width:100%;border-collapse:collapse;margin-bottom:16px;';
       const h2S = 'font-size:13px;font-weight:700;margin:18px 0 8px;color:#1e293b;padding-bottom:4px;border-bottom:2px solid #6366f1;';
 
+      // Экранируем все текстовые значения записей — иначе вредоносный HTML
+      // из названий товаров/клиентов/причин выполнится через innerHTML.
+      const esc = (v) => String(v ?? '').replace(/[&<>"']/g, (ch) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[ch]));
+
       const html = `
         <div style="font-family:Arial,Helvetica,sans-serif;color:#1e293b;padding:24px;width:780px;">
           <div style="background:linear-gradient(135deg,#6366f1,#8b5cf6);color:white;padding:20px;border-radius:8px;margin-bottom:20px;">
-            <h1 style="font-size:20px;margin:0 0 6px;">${business?.name || 'Бизнес'} — Отчёт</h1>
+            <h1 style="font-size:20px;margin:0 0 6px;">${esc(business?.name || 'Бизнес')} — Отчёт</h1>
             <p style="margin:0 0 2px;font-size:12px;opacity:0.9;">Период: <b>${formatDate()}</b></p>
             <p style="margin:0;font-size:11px;opacity:0.7;">Создан: ${format(new Date(), 'dd.MM.yyyy HH:mm')}</p>
           </div>
@@ -325,8 +329,8 @@ export default function Reports() {
                const pairs = tp.boxes * (tp.product.pairs_per_box || 6);
               return `<tr>
                 <td style="${tS}">${i + 1}</td>
-                <td style="${tS}"><b>${tp.product.brand} ${tp.product.model}</b></td>
-                <td style="${tS}">${tp.product.product_type || '—'}</td>
+                <td style="${tS}"><b>${esc(tp.product.brand)} ${esc(tp.product.model)}</b></td>
+                <td style="${tS}">${esc(tp.product.product_type || '—')}</td>
                 <td style="${tS}">${Math.round(tp.revenue).toLocaleString()} с.</td>
                 <td style="${tS}">${Math.round(tp.profit).toLocaleString()} с.</td>
                 <td style="${tS}">${m}%</td>
@@ -343,7 +347,7 @@ export default function Reports() {
               <th style="${hS}">Стоимость склада</th><th style="${hS}">Продаж</th><th style="${hS}">Выручка за период</th>
             </tr>
             ${warehouseStats.map(w => `<tr>
-              <td style="${tS}"><b>${w.name}</b></td>
+              <td style="${tS}"><b>${esc(w.name)}</b></td>
               <td style="${tS}">${w.productsCount}</td>
               <td style="${tS}">${w.boxes}</td>
               <td style="${tS}">${Math.round(w.value).toLocaleString()} с.</td>
@@ -360,8 +364,8 @@ export default function Reports() {
             </tr>
             ${customers.sort((a, b) => (b.total_debt || 0) - (a.total_debt || 0)).map((c, i) => `<tr>
               <td style="${tS}">${i + 1}</td>
-              <td style="${tS}"><b>${c.name}</b></td>
-              <td style="${tS}">${c.phone || '—'}</td>
+              <td style="${tS}"><b>${esc(c.name)}</b></td>
+              <td style="${tS}">${esc(c.phone || '—')}</td>
               <td style="${tS};color:#ef4444;">${Math.round(c.total_debt || 0).toLocaleString()} с.</td>
               <td style="${tS}">${Math.round(c.total_paid || 0).toLocaleString()} с.</td>
             </tr>`).join('')}
@@ -375,7 +379,7 @@ export default function Reports() {
             </tr>
             ${employeeStats.map((e, i) => `<tr>
               <td style="${tS}">${i + 1}</td>
-              <td style="${tS}"><b>${e.employee?.name || e.email}</b></td>
+              <td style="${tS}"><b>${esc(e.employee?.name || e.email)}</b></td>
               <td style="${tS}">${Math.round(e.revenue).toLocaleString()} с.</td>
               <td style="${tS}">${Math.round(e.profit).toLocaleString()} с.</td>
               <td style="${tS}">${e.boxes}</td>
@@ -391,8 +395,8 @@ export default function Reports() {
             </tr>
             ${debtors.map((c, i) => `<tr>
                <td style="${tS}">${i + 1}</td>
-               <td style="${tS}"><b>${c.name}</b></td>
-               <td style="${tS}">${c.phone || '—'}</td>
+               <td style="${tS}"><b>${esc(c.name)}</b></td>
+               <td style="${tS}">${esc(c.phone || '—')}</td>
                <td style="${tS};color:#ef4444;font-weight:700;">${Math.round(c.total_debt || 0).toLocaleString()} с.</td>
                <td style="${tS}">${Math.round(c.total_paid || 0).toLocaleString()} с.</td>
              </tr>`).join('')}
@@ -416,9 +420,9 @@ export default function Reports() {
               const boxes = p.boxes_in_stock || 0;
               const pairs = boxes * (p.pairs_per_box || 6);
               return `<tr>
-                <td style="${tS}"><b>${p.brand} ${p.model}</b></td>
-                <td style="${tS}">${p.product_type || '—'}</td>
-                <td style="${tS}">${wh?.name || '—'}</td>
+                <td style="${tS}"><b>${esc(p.brand)} ${esc(p.model)}</b></td>
+                <td style="${tS}">${esc(p.product_type || '—')}</td>
+                <td style="${tS}">${esc(wh?.name || '—')}</td>
                 <td style="${tS}">${boxes}</td>
                 <td style="${tS}">${pairs}</td>
                 <td style="${tS}">${p.purchase_price || 0} с.</td>
@@ -447,11 +451,11 @@ export default function Reports() {
               const cust = customers.find(c => c.id === r.customer_id);
               return `<tr>
                 <td style="${tS}">${r.return_date ? format(parseISO(r.return_date), 'dd.MM.yyyy') : '—'}</td>
-                <td style="${tS}">${prod ? `${prod.brand} ${prod.model}` : '—'}</td>
-                <td style="${tS}">${cust?.name || '—'}</td>
+                <td style="${tS}">${prod ? `${esc(prod.brand)} ${esc(prod.model)}` : '—'}</td>
+                <td style="${tS}">${esc(cust?.name || '—')}</td>
                 <td style="${tS}">${r.boxes_returned || 0}</td>
                 <td style="${tS};color:#ef4444;">${Math.round(r.refund_amount || 0).toLocaleString()} с.</td>
-                <td style="${tS}">${r.reason || '—'}</td>
+                <td style="${tS}">${esc(r.reason || '—')}</td>
               </tr>`;
             }).join('')}
           </table>` : ''}
@@ -737,7 +741,7 @@ export default function Reports() {
         s.profit || 0,
         s.is_debt ? 'В долг' : 'Наличные',
         s.customer_name || '—',
-        s.created_by || '—',
+        s.seller_email || '—',
       ]);
     });
     XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet(salesRows), 'Все продажи');

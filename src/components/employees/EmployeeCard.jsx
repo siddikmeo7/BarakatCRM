@@ -65,6 +65,7 @@ export default function EmployeeCard({ employee, onEdit, onDelete, onViewDetails
       await base44.functions.invoke('sendEmployeeInviteEmail', {
         email: employee.user_email,
         employeeName: employee.name,
+        businessId: business?.id,
         businessName: business?.name || 'BarakatCRM',
         permissions: employee.permissions,
         roleId: employee.role_id,

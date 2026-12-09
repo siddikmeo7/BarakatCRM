@@ -336,6 +336,7 @@ export default function EmployeeManager({ business, employees, onUpdate }) {
         const res = await base44.functions.invoke('sendEmployeeInviteEmail', {
           email: form.user_email,
           employeeName: form.name,
+          businessId: business.id,
           businessName: business.name,
           roleId: 'custom',
           permissions: form.permissions,

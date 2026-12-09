@@ -230,7 +230,7 @@ export default function Settings() {
       if (!foundRole) { alert(`Роль "${newEmployee.role}" не найдена`); return; }
       const createdEmp = await base44.entities.Employee.create({ name: newEmployee.name, user_email: newEmployee.user_email, phone: newEmployee.phone, role_id: foundRole.id, permissions: newEmployee.permissions, business_id: business.id, is_active: true });
       try { await base44.users.inviteUser(newEmployee.user_email, 'user'); } catch (_) {}
-      try { await base44.functions.invoke('sendEmployeeInviteEmail', { email: newEmployee.user_email, employeeName: newEmployee.name, businessName: business.name, loginCode: createdEmp.login_session_token || 'XXXXXXXX', accessCode: business.access_code, permissions: newEmployee.permissions, roleId: foundRole.id }); } catch (_) {}
+      try { await base44.functions.invoke('sendEmployeeInviteEmail', { email: newEmployee.user_email, employeeName: newEmployee.name, businessId: business.id, businessName: business.name, loginCode: createdEmp.login_session_token || 'XXXXXXXX', accessCode: business.access_code, permissions: newEmployee.permissions, roleId: foundRole.id }); } catch (_) {}
       await loadData();
       alert(`✅ Сотрудник ${newEmployee.name} добавлен`);
       setNewEmployee({ name: '', user_email: '', phone: '', role: 'Продавец', permissions: { view_analytics: false, view_profit: false, view_products: true, add_products: true, edit_products: false, delete_products: false, view_sales: true, add_sales: true, edit_sales: false, cancel_sales: false, view_warehouses: true, manage_warehouses: false, view_customers: true, manage_customers: false, view_debts: false, manage_debts: false, manage_returns: false, view_activity_log: false }, custom_permissions: [] });

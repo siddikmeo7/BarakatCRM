@@ -515,7 +515,7 @@ export default function Sales() {
   let filteredSales = unifiedSales.filter(sale => {
     // Если включен режим "только свои продажи"
     if (can('view_own_sales_only') && !can('view_sales') && currentUserEmail) {
-      if (sale.created_by !== currentUserEmail) return false;
+      if (sale.seller_email !== currentUserEmail) return false;
     }
     const product = sale._isConsignment 
       ? consignmentProducts.find(p => p.id === sale.product_id)

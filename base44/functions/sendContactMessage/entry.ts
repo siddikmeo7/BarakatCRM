@@ -1,11 +1,37 @@
 import { createClientFromRequest } from 'npm:@base44/sdk@0.8.54';
 
+function escapeHtml(str: any): string {
+  return String(str ?? '')
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;')
+    .replace(/'/g, '&#039;');
+}
+
+// Простое ограничение частоты обращений по IP (в памяти процесса)
+const recentByIp = new Map<string, number[]>();
+const RATE_WINDOW_MS = 10 * 60 * 1000;
+const RATE_MAX = 5;
+function isRateLimited(ip: string): boolean {
+  const now = Date.now();
+  const arr = (recentByIp.get(ip) || []).filter(t => now - t < RATE_WINDOW_MS);
+  arr.push(now);
+  recentByIp.set(ip, arr);
+  return arr.length > RATE_MAX;
+}
+
 // Обращения с публичной страницы «Контакты».
 // Получатели задаются на сервере (администраторы приложения) — посетитель
-// не может указать, кому уйдёт письмо.
+// не может указать, кому уйдёт письмо. Форма публичная, поэтому вход не требуется;
+// защищаемся экранированием HTML и ограничением частоты.
 export default async function (req) {
   try {
     const base44 = createClientFromRequest(req);
+    const ip = req.headers.get('x-forwarded-for')?.split(',')[0]?.trim() || 'unknown';
+    if (isRateLimited(ip)) {
+      return Response.json({ error: 'Слишком много сообщений. Попробуйте позже.' }, { status: 429 });
+    }
     const body = await req.json().catch(() => ({}));
 
     const name = (body?.name || '').toString().trim().slice(0, 100);
@@ -25,16 +51,16 @@ export default async function (req) {
     const text = [
       'Новое сообщение со страницы «Контакты».',
       '',
-      `Имя: ${name}`,
-      `Контакт: ${contact || 'не указан'}`,
+      `Имя: ${escapeHtml(name)}`,
+      `Контакт: ${escapeHtml(contact || 'не указан')}`,
       '',
-      message,
+      escapeHtml(message),
     ].join('\n');
 
     const results = await Promise.allSettled(
       recipients.map(to => base44.asServiceRole.integrations.Core.SendEmail({
         to,
-        subject: `Сообщение с сайта BarakatCRM — ${name}`,
+        subject: `Сообщение с сайта BarakatCRM — ${escapeHtml(name)}`,
         body: text,
       }))
     );

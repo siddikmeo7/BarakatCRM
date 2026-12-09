@@ -194,7 +194,7 @@ export default function Analytics() {
   // Фильтрация продаж по дате (исключаем отменённые!)
   const filteredSales = sales.filter(sale => {
     if (sale.is_cancelled) return false; // КРИТИЧНО: не считать отменённые продажи
-    if (mySalesOnly && currentUserEmail && sale.created_by !== currentUserEmail) return false;
+    if (mySalesOnly && currentUserEmail && sale.seller_email !== currentUserEmail) return false;
     if (!dateRange?.from) return true;
     try {
       const saleDate = parseISO(sale.sale_date || sale.created_date);

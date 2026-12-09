@@ -45,11 +45,11 @@ export function sendWhatsApp(phone, message) {
   return openWindow(`https://wa.me/${p}?text=${encodeURIComponent(message)}`);
 }
 
-export async function sendEmail(to, subject, body, businessName) {
+export async function sendEmail(to, subject, body, businessName, businessId) {
   if (!to) return false;
   try {
     const { base44 } = await import('@/api/base44Client');
-    const res = await base44.functions.invoke('sendCustomerEmail', { to, subject, text: body, businessName });
+    const res = await base44.functions.invoke('sendCustomerEmail', { to, subject, text: body, businessName, businessId });
     return res?.data?.ok === true;
   } catch (e) {
     console.error('sendEmail error:', e);
@@ -239,7 +239,7 @@ export async function notifyCustomerChannels({ customer, channels, message, emai
   if (channels.includes('whatsapp') && waPhone) results.whatsapp = sendWhatsApp(waPhone, message);
   if (channels.includes('telegram') && tgUser) results.telegram = sendTelegram(tgUser, message);
   if (channels.includes('email') && customer.email) {
-    results.email = await sendEmail(customer.email, emailSubject || 'Ваша покупка', message, businessName);
+    results.email = await sendEmail(customer.email, emailSubject || 'Ваша покупка', message, businessName, customer.business_id);
   }
   return results;
 }

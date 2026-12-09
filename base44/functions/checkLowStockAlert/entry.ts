@@ -1,4 +1,5 @@
 import { createClientFromRequest } from 'npm:@base44/sdk@0.8.6';
+import { verifyBusinessAccess } from '../../shared/businessAuth.ts';
 
 function escapeHtml(str: string): string {
   return String(str ?? '')
@@ -45,6 +46,13 @@ Deno.serve(async (req) => {
     const businessId = product.business_id;
     if (!businessId) {
       return Response.json({ skipped: true, reason: 'no business_id' });
+    }
+
+    // Вызывающий должен быть владельцем, сотрудником или администратором
+    // этого бизнеса — иначе можно слать уведомления чужим компаниям.
+    const access = await verifyBusinessAccess(base44, businessId);
+    if (!access.authorized) {
+      return Response.json({ error: access.error }, { status: access.status });
     }
 
     // Load business to get low_stock_limit, owner_email, name

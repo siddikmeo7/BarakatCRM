@@ -1,9 +1,11 @@
 // Генерирует уникальные коды для бизнеса
 function generateUniqueCode(length = 12) {
   const chars = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789';
+  // Криптостойкий генератор вместо Math.random
+  const bytes = crypto.getRandomValues(new Uint8Array(length));
   let code = '';
   for (let i = 0; i < length; i++) {
-    code += chars.charAt(Math.floor(Math.random() * chars.length));
+    code += chars.charAt(bytes[i] % chars.length);
   }
   return code;
 }

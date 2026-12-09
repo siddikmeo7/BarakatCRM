@@ -1,5 +1,14 @@
 import { createClientFromRequest } from 'npm:@base44/sdk@0.8.25';
 
+function escapeHtml(str: any): string {
+  return String(str ?? '')
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;')
+    .replace(/'/g, '&#039;');
+}
+
 const botToken = Deno.env.get('TELEGRAM_BOT_TOKEN');
 
 async function sendTelegram(chatId, text) {
@@ -14,6 +23,14 @@ async function sendTelegram(chatId, text) {
 Deno.serve(async (req) => {
   try {
     const base44 = createClientFromRequest(req);
+
+    // Требуем вход: функция рассылает массовые уведомления по всем бизнесам.
+    let caller = null;
+    try { caller = await base44.auth.me(); } catch { caller = null; }
+    if (!caller) {
+      return Response.json({ error: 'Unauthorized' }, { status: 401 });
+    }
+
     const businesses = await base44.asServiceRole.entities.Business.filter({});
     const results = [];
 
@@ -72,8 +89,8 @@ Deno.serve(async (req) => {
         const boxes = p.boxes_in_stock ?? 0;
         const color = boxes === 0 ? '#dc2626' : '#ea580c';
         return `<tr>
-          <td style="padding:8px 12px;border-bottom:1px solid #f1f5f9;">${name}</td>
-          <td style="padding:8px 12px;border-bottom:1px solid #f1f5f9;">${p.product_type || '—'}</td>
+          <td style="padding:8px 12px;border-bottom:1px solid #f1f5f9;">${escapeHtml(name)}</td>
+          <td style="padding:8px 12px;border-bottom:1px solid #f1f5f9;">${escapeHtml(p.product_type || '—')}</td>
           <td style="padding:8px 12px;border-bottom:1px solid #f1f5f9;text-align:center;font-weight:700;color:${color};">${boxes} кор.</td>
         </tr>`;
       }).join('');
@@ -82,7 +99,7 @@ Deno.serve(async (req) => {
         <div style="font-family:Arial,sans-serif;max-width:600px;margin:0 auto;">
           <div style="background:linear-gradient(135deg,#ef4444,#f97316);color:white;padding:20px;border-radius:8px 8px 0 0;">
             <h1 style="margin:0;font-size:20px;">⚠️ Сводка: Мало товаров на складе</h1>
-            <p style="margin:6px 0 0;font-size:13px;opacity:0.9;">Бизнес: <strong>${business.name}</strong></p>
+            <p style="margin:6px 0 0;font-size:13px;opacity:0.9;">Бизнес: <strong>${escapeHtml(business.name)}</strong></p>
             <p style="margin:2px 0 0;font-size:12px;opacity:0.75;">${new Date().toLocaleDateString('ru-RU', { day: '2-digit', month: 'long', year: 'numeric' })}</p>
           </div>
           <div style="background:#fff;border:1px solid #e2e8f0;border-top:none;border-radius:0 0 8px 8px;padding:20px;">

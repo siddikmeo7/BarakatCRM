@@ -1,5 +1,6 @@
 import { createClientFromRequest } from 'npm:@base44/sdk@0.8.6';
 import postgres from 'npm:postgres@3.4.4';
+import { verifyBusinessAccess } from '../../shared/businessAuth.ts';
 
 const connectionString = Deno.env.get('POSTGRES_CONNECTION_STRING');
 
@@ -34,6 +35,14 @@ Deno.serve(async (req) => {
     const base44 = createClientFromRequest(req);
     const body = await req.json();
 
+    // Требуем вход: функция трогает внешнюю БД владельца.
+    let user = null;
+    try { user = await base44.auth.me(); } catch { user = null; }
+    if (!user) {
+      return Response.json({ error: 'Unauthorized' }, { status: 401 });
+    }
+    const isPlatformAdmin = user.role === 'admin' || user.data?.is_platform_admin === true;
+
     // Test connection
     if (body.test_connection) {
       sql = postgres(connectionString, { ssl: { rejectUnauthorized: false }, max: 1, connect_timeout: 10 });
@@ -47,8 +56,7 @@ Deno.serve(async (req) => {
 
     // --- FULL SYNC MODE ---
     if (body.full_sync) {
-      const user = await base44.auth.me();
-      if (user?.role !== 'admin') {
+      if (!isPlatformAdmin) {
         await sql.end();
         return Response.json({ error: 'Forbidden' }, { status: 403 });
       }
@@ -78,16 +86,23 @@ Deno.serve(async (req) => {
       return Response.json({ error: 'No event provided' }, { status: 400 });
     }
 
-    // Authenticate the caller — prevents unauthenticated data deletion/tampering
-    let eventUser;
-    try {
-      eventUser = await base44.auth.me();
-    } catch {
-      eventUser = null;
-    }
-    if (!eventUser) {
-      await sql.end();
-      return Response.json({ error: 'Unauthorized' }, { status: 401 });
+    // Авторизация: админ платформы может всё; иначе вызывающий должен
+    // принадлежать бизнесу, к которому относится запись.
+    if (!isPlatformAdmin) {
+      let businessId = data?.business_id;
+      if (!businessId && event.type !== 'delete') {
+        const rows = await base44.asServiceRole.entities[event.entity_name].filter({ id: event.entity_id });
+        businessId = rows[0]?.business_id;
+      }
+      if (!businessId) {
+        await sql.end();
+        return Response.json({ error: 'Forbidden' }, { status: 403 });
+      }
+      const access = await verifyBusinessAccess(base44, businessId);
+      if (!access.authorized) {
+        await sql.end();
+        return Response.json({ error: access.error }, { status: access.status });
+      }
     }
 
     const tableName = ENTITY_TABLE_MAP[event.entity_name];

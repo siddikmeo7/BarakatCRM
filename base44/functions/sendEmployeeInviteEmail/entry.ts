@@ -1,4 +1,5 @@
 import { createClientFromRequest } from 'npm:@base44/sdk@0.8.6';
+import { verifyBusinessAccess } from '../../shared/businessAuth.ts';
 
 function escapeHtml(str: string): string {
   return String(str ?? '')
@@ -18,7 +19,21 @@ Deno.serve(async (req) => {
       return Response.json({ error: 'Unauthorized' }, { status: 401 });
     }
 
-    const { email, employeeName, businessName, permissions, roleId, employeePassword, loginCode } = await req.json();
+    const { email, employeeName, businessName, permissions, roleId, loginCode, businessId } = await req.json();
+
+    // Вызывающий должен быть владельцем или сотрудником этого бизнеса,
+    // иначе письмо можно отправить от имени чужой компании (фишинг).
+    if (!businessId) {
+      return Response.json({ error: 'Не указан бизнес (businessId)' }, { status: 400 });
+    }
+    const access = await verifyBusinessAccess(base44, businessId);
+    if (!access.authorized) {
+      return Response.json({ error: access.error }, { status: access.status });
+    }
+
+    // Название бизнеса берём из проверенной записи, а не из тела запроса
+    const businesses = await base44.asServiceRole.entities.Business.filter({ id: businessId });
+    const verifiedBusinessName = businesses[0]?.name || businessName || 'BarakatCRM';
 
     // Загружаем информацию о роли для получения её названия
     let roleName = 'Сотрудник';
@@ -70,9 +85,8 @@ Deno.serve(async (req) => {
 
     // Escape all user-supplied values to prevent HTML injection
     const safeEmployeeName = escapeHtml(employeeName);
-    const safeBusinessName = escapeHtml(businessName);
+    const safeBusinessName = escapeHtml(verifiedBusinessName);
     const safeEmail = escapeHtml(email);
-    const safeEmployeePassword = escapeHtml(employeePassword);
     const safeLoginCode = escapeHtml(loginCode);
     const safeRoleName = escapeHtml(roleName);
     const safeOwnerName = escapeHtml(user.full_name || 'Владелец');
@@ -132,14 +146,10 @@ Deno.serve(async (req) => {
           </div>
           <div class="step">
             <span class="step-number">3</span>
-            <strong>Введите ваш пароль:</strong> <code style="background: #f0f0f0; padding: 5px 10px; border-radius: 3px;">${safeEmployeePassword || 'N/A'}</code>
-          </div>
-          <div class="step">
-            <span class="step-number">4</span>
             <strong>Введите код входа:</strong> <code style="background: #fff3cd; padding: 5px 10px; border-radius: 3px; font-weight: bold; letter-spacing: 2px;">${safeLoginCode || 'N/A'}</code>
           </div>
           <div class="step">
-            <span class="step-number">5</span>
+            <span class="step-number">4</span>
             <strong>После входа выберите роль сотрудника</strong> в бизнесе "${safeBusinessName}"
           </div>
       </div>
@@ -160,7 +170,7 @@ Deno.serve(async (req) => {
     try {
       await base44.integrations.Core.SendEmail({
         to: email,
-        subject: `Вас добавили в ${businessName} как сотрудника BarakatCRM`,
+        subject: `Вас добавили в ${verifiedBusinessName} как сотрудника BarakatCRM`,
         body: emailBody,
       });
     } catch (emailError) {

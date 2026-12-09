@@ -94,7 +94,7 @@ function buildStats(employees, salesList, allTimeSalesMap, consignmentList = [])
     };
   });
   salesList.forEach(s => {
-    const email = s.created_by; if (!email) return;
+    const email = s.seller_email; if (!email) return;
     if (!map[email]) map[email] = {
       id: null, name: email.split('@')[0], email,
       avatar: email.charAt(0).toUpperCase(),
@@ -111,7 +111,7 @@ function buildStats(employees, salesList, allTimeSalesMap, consignmentList = [])
   // Добавляем прибыль с реализации чужих товаров (только seller_profit, не owner_amount)
   consignmentList.forEach(s => {
     if (s.is_cancelled) return;
-    const email = s.seller_email || s.created_by; if (!email) return;
+    const email = s.seller_email; if (!email) return;
     if (!map[email]) map[email] = {
       id: null, name: email.split('@')[0], email,
       avatar: email.charAt(0).toUpperCase(),
@@ -203,7 +203,7 @@ export default function EmployeeAnalytics() {
   const allTimeSalesMap = useMemo(() => {
     const map = {};
     sales.filter(s => !s.is_cancelled).forEach(s => {
-      const e = s.created_by; if (!e) return;
+      const e = s.seller_email; if (!e) return;
       if (!map[e]) map[e] = { count: 0, revenue: 0, profit: 0, debtCount: 0 };
       map[e].count++; map[e].revenue += s.total_amount || 0;
       map[e].profit += s.profit || 0;
@@ -211,7 +211,7 @@ export default function EmployeeAnalytics() {
     });
     // Добавляем прибыль с реализации чужих товаров (только seller_profit)
     consignmentSales.filter(s => !s.is_cancelled).forEach(s => {
-      const e = s.seller_email || s.created_by; if (!e) return;
+      const e = s.seller_email; if (!e) return;
       if (!map[e]) map[e] = { count: 0, revenue: 0, profit: 0, debtCount: 0 };
       map[e].profit += s.seller_profit || 0;
     });
@@ -265,7 +265,7 @@ export default function EmployeeAnalytics() {
       const row = { date: format(date, useWeeks ? 'dd MMM' : 'dd.MM', { locale: ru }) };
       activeEmps.forEach(emp => {
         const empSales = periodSales.filter(s => {
-          if (s.created_by !== emp.email) return false;
+          if (s.seller_email !== emp.email) return false;
           try { return isWithinInterval(parseISO(s.sale_date || s.created_date), { start: startOfDay(date), end: intervalEnd }); }
           catch { return false; }
         });
@@ -659,12 +659,12 @@ export default function EmployeeAnalytics() {
 
             const empDailySales = eachDayOfInterval({ start: from, end: to }).map(date => {
               const daySales = periodSales.filter(s => {
-                if (s.created_by !== emp.email) return false;
+                if (s.seller_email !== emp.email) return false;
                 try { return isWithinInterval(parseISO(s.sale_date || s.created_date), { start: startOfDay(date), end: endOfDay(date) }); }
                 catch { return false; }
               });
               const prevDaySales = prevSales.filter(s => {
-                if (s.created_by !== emp.email) return false;
+                if (s.seller_email !== emp.email) return false;
                 const prevDate = subDays(date, differenceInDays(from, pFrom));
                 try { return isWithinInterval(parseISO(s.sale_date || s.created_date), { start: startOfDay(prevDate), end: endOfDay(prevDate) }); }
                 catch { return false; }
@@ -680,7 +680,7 @@ export default function EmployeeAnalytics() {
 
             // All period sales of this employee for list
             const empSalesList = periodSales
-              .filter(s => s.created_by === emp.email)
+              .filter(s => s.seller_email === emp.email)
               .sort((a, b) => new Date(b.sale_date || b.created_date) - new Date(a.sale_date || a.created_date));
 
             return (
@@ -949,7 +949,7 @@ export default function EmployeeAnalytics() {
             // Combined daily timeline for both
             const combinedTimeline = eachDayOfInterval({ start: from, end: to }).map(date => {
               const getDay = (email) => periodSales.filter(s => {
-                if (s.created_by !== email) return false;
+                if (s.seller_email !== email) return false;
                 try { return isWithinInterval(parseISO(s.sale_date || s.created_date), { start: startOfDay(date), end: endOfDay(date) }); }
                 catch { return false; }
               }).reduce((s, x) => s + (x.total_amount || 0), 0);
