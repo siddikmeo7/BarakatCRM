@@ -6,6 +6,7 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import CustomerSearchSelect from '@/components/search/CustomerSearchSelect';
+import { toast } from '@/components/ui/use-toast';
 import EmployeeAvatar from '@/components/employees/EmployeeAvatar';
 import { 
   Package, Edit2, Trash2, Clock, AlertTriangle, 
@@ -17,7 +18,7 @@ import { ru } from 'date-fns/locale';
 
 const MAX_EDITS = 5;
 
-export default function SaleDetailDialog({ sale, product, customer, onClose, onUpdated }) {
+export default function SaleDetailDialog({ sale, product, customer, onClose, onUpdated, onOptimistic }) {
   const { can } = useEmployeeAccess();
   const [mode, setMode] = useState('view'); // view | edit | cancel | to_debt
   const [saving, setSaving] = useState(false);
@@ -61,6 +62,15 @@ export default function SaleDetailDialog({ sale, product, customer, onClose, onU
   const handleEdit = async () => {
     if (!canEdit) return;
     setSaving(true);
+    // Оптимистично: новые значения сразу попадают в список продаж
+    if (onOptimistic) onOptimistic({
+      id: sale.id,
+      boxes_sold: parseInt(editData.boxes_sold) || 0,
+      sale_price: parseFloat(editData.sale_price) || 0,
+      total_amount: newTotal,
+      profit: newProfit,
+      customer_name: (editData.customer_name || '').trim() || sale.customer_name || '',
+    });
     try {
       const newBoxes = parseInt(editData.boxes_sold) || 0;
       const newPrice = parseFloat(editData.sale_price) || 0;
@@ -170,6 +180,16 @@ export default function SaleDetailDialog({ sale, product, customer, onClose, onU
       setMode('view');
     } catch (e) {
       console.error(e);
+      // Откат к прежним значениям продажи
+      if (onOptimistic) onOptimistic({
+        id: sale.id,
+        boxes_sold: sale.boxes_sold,
+        sale_price: sale.sale_price,
+        total_amount: sale.total_amount,
+        profit: sale.profit,
+        customer_name: sale.customer_name || '',
+      });
+      toast({ title: 'Не удалось сохранить изменения', description: 'Изменения отменены — попробуйте ещё раз.', variant: 'destructive' });
     } finally {
       setSaving(false);
     }
@@ -177,6 +197,8 @@ export default function SaleDetailDialog({ sale, product, customer, onClose, onU
 
   const handleCancel = async () => {
     setSaving(true);
+    // Оптимистично помечаем продажу отменённой; при ошибке — откат
+    if (onOptimistic) onOptimistic({ id: sale.id, is_cancelled: true, cancelled_at: new Date().toISOString() });
     try {
       await base44.entities.Sale.update(sale.id, {
         is_cancelled: true,
@@ -227,6 +249,9 @@ export default function SaleDetailDialog({ sale, product, customer, onClose, onU
       onClose();
     } catch (e) {
       console.error(e);
+      // Откат: продажа снова считается активной
+      if (onOptimistic) onOptimistic({ id: sale.id, is_cancelled: sale.is_cancelled || false, cancelled_at: sale.cancelled_at || null });
+      toast({ title: 'Не удалось отменить продажу', description: 'Изменения отменены — попробуйте ещё раз.', variant: 'destructive' });
     } finally {
       setSaving(false);
     }

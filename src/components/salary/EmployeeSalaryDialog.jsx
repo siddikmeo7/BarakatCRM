@@ -1,5 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import { base44 } from '@/api/base44Client';
+import { toast } from '@/components/ui/use-toast';
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -66,11 +67,26 @@ export default function EmployeeSalaryDialog({ employee, stat, business, canMana
     const value = parseFloat(amount);
     if (isNaN(value) || value <= 0) { alert('Введите корректную сумму зарплаты'); return; }
     setSaving(true);
+    // Оптимистично: выплата появляется в истории сразу, при ошибке — откат
+    const optimisticPayment = {
+      id: `temp_${Date.now()}`,
+      business_id: business.id,
+      employee_id: employee.id,
+      employee_name: employee.name,
+      employee_email: employee.user_email,
+      amount: value,
+      method: liveEmployee.salary_method || 'per_box',
+      period_key: period.periodKey,
+      period_label: period.monthLabel,
+      paid_at: new Date().toISOString(),
+      note: note.trim(),
+    };
+    setPayments(prev => [optimisticPayment, ...prev]);
     try {
       const user = await base44.auth.me().catch(() => ({}));
       const me = window.__barakatEmployee;
       const payerName = me?.name || user.full_name || user.email || '';
-      await base44.entities.SalaryPayment.create({
+      const createdPayment = await base44.entities.SalaryPayment.create({
         business_id: business.id,
         employee_id: employee.id,
         employee_name: employee.name,
@@ -84,6 +100,7 @@ export default function EmployeeSalaryDialog({ employee, stat, business, canMana
         paid_by_email: user.email || '',
         note: note.trim(),
       });
+      setPayments(prev => prev.map(p => (p.id === optimisticPayment.id ? createdPayment : p)));
       // Индивидуальный график: после выплаты переносим следующую дату на месяц вперёд
       if (schedule?.id) {
         const next = shiftPayDate(getDueMoment(schedule) || new Date(), 1);
@@ -103,6 +120,9 @@ export default function EmployeeSalaryDialog({ employee, stat, business, canMana
       await load();
       window.dispatchEvent(new Event('salaryPaymentsChanged'));
       onChanged?.();
+    } catch (error) {
+      setPayments(prev => prev.filter(p => p.id !== optimisticPayment.id));
+      toast({ title: 'Не удалось выдать зарплату', description: 'Изменения отменены — попробуйте ещё раз.', variant: 'destructive' });
     } finally {
       setSaving(false);
     }

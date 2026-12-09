@@ -14,6 +14,7 @@ import {
 import EmployeeAvatar from '@/components/employees/EmployeeAvatar';
 import ProductPhoto from '@/components/products/ProductPhoto';
 import SaleNotifyChannels from '@/components/sales/SaleNotifyChannels';
+import { toast } from '@/components/ui/use-toast';
 import { buildPaymentMessage, buildDetailedPaymentMessage, notifyCustomerChannels, buildCustomerDebtReminder, buildDebtReminderMessage, collectCustomerDebt, sendWhatsApp } from '@/lib/customerNotify';
 import { format, parseISO, isToday, startOfDay } from 'date-fns';
 import { ru } from 'date-fns/locale';
@@ -211,8 +212,17 @@ export default function CustomerDetail({ customer, onBack, onEdit, onDelete, bus
     if (amount > saleRemaining) return;
 
     setSaving(true);
+    const newDebt = Math.max(0, (c.total_debt || 0) - amount);
+    const updated = { ...c, total_debt: newDebt, total_paid: (c.total_paid || 0) + amount };
+    // Оптимистично: оплата и новый долг видны сразу, при ошибке — откат
+    const optimisticPayment = {
+      id: `temp_${Date.now()}`,
+      business_id: business.id, customer_id: c.id, sale_id: sale.id,
+      amount, payment_date: new Date().toISOString()
+    };
+    setPayments(prev => [...prev, optimisticPayment]);
+    if (onCustomerUpdated) onCustomerUpdated(updated);
     try {
-      const newDebt = Math.max(0, (c.total_debt || 0) - amount);
       const [newPayment] = await Promise.all([
         base44.entities.DebtPayment.create({
           business_id: business.id, customer_id: c.id, sale_id: sale.id,
@@ -222,9 +232,7 @@ export default function CustomerDetail({ customer, onBack, onEdit, onDelete, bus
           total_debt: newDebt, total_paid: (c.total_paid || 0) + amount
         })
       ]);
-      setPayments(prev => [...prev, newPayment]);
-      const updated = { ...c, total_debt: newDebt, total_paid: (c.total_paid || 0) + amount };
-      if (onCustomerUpdated) onCustomerUpdated(updated);
+      setPayments(prev => prev.map(p => (p.id === optimisticPayment.id ? newPayment : p)));
 
       if (payNotifyChannels.length > 0) {
         const paidName = sale.product_id === 'manual'
@@ -254,6 +262,10 @@ export default function CustomerDetail({ customer, onBack, onEdit, onDelete, bus
         notifyCustomerChannels({ customer: c, channels: payNotifyChannels, message, emailSubject: `Оплата долга — ${business?.name || ''}` });
       }
       setPayDialog(null); setPayAmount(''); setPayNotifyChannels([]);
+    } catch (error) {
+      setPayments(prev => prev.filter(p => p.id !== optimisticPayment.id));
+      if (onCustomerUpdated) onCustomerUpdated(c);
+      toast({ title: 'Не удалось сохранить оплату', description: 'Изменения отменены — попробуйте ещё раз.', variant: 'destructive' });
     } finally { setSaving(false); }
   };
 
@@ -263,34 +275,43 @@ export default function CustomerDetail({ customer, onBack, onEdit, onDelete, bus
     if (!remaining || remaining <= 0) return;
     if (remaining > totalRemaining) return;
     setBulkPaySaving(true);
-    try {
-      const unpaidSales = debtSales
-        .filter(s => !s.is_cancelled && (s.total_amount || 0) - getSalePaid(s.id) > 0)
-        .sort((a, b) => new Date(a.sale_date || a.created_date) - new Date(b.sale_date || b.created_date));
-      const newPayments = [];
-      let toDistribute = remaining;
-      for (const sale of unpaidSales) {
-        if (toDistribute <= 0) break;
-        const saleRemaining = (sale.total_amount || 0) - getSalePaid(sale.id);
-        const toApply = Math.min(toDistribute, saleRemaining);
-        if (toApply > 0) {
-          newPayments.push(base44.entities.DebtPayment.create({
-            business_id: business.id, customer_id: c.id, sale_id: sale.id,
-            amount: toApply, payment_date: new Date().toISOString(), note: 'Частичное погашение долга'
-          }));
-          toDistribute -= toApply;
-        }
+    const unpaidSales = debtSales
+      .filter(s => !s.is_cancelled && (s.total_amount || 0) - getSalePaid(s.id) > 0)
+      .sort((a, b) => new Date(a.sale_date || a.created_date) - new Date(b.sale_date || b.created_date));
+    // Распределение суммы по долгам считаем заранее — чтобы показать оплату сразу
+    const distribution = [];
+    let toDistribute = remaining;
+    for (const sale of unpaidSales) {
+      if (toDistribute <= 0) break;
+      const saleRemaining = (sale.total_amount || 0) - getSalePaid(sale.id);
+      const toApply = Math.min(toDistribute, saleRemaining);
+      if (toApply > 0) {
+        distribution.push({ sale_id: sale.id, amount: toApply });
+        toDistribute -= toApply;
       }
-      const created = await Promise.all(newPayments);
-      const updatedCustomer = {
-        ...c, total_debt: Math.max(0, (c.total_debt || 0) - remaining),
-        total_paid: (c.total_paid || 0) + remaining
-      };
+    }
+    const updatedCustomer = {
+      ...c, total_debt: Math.max(0, (c.total_debt || 0) - remaining),
+      total_paid: (c.total_paid || 0) + remaining
+    };
+    // Оптимистично: платежи и новый долг видны сразу, при ошибке — откат
+    const optimisticPayments = distribution.map((d, i) => ({
+      id: `temp_bulk_${Date.now()}_${i}`,
+      business_id: business.id, customer_id: c.id, sale_id: d.sale_id,
+      amount: d.amount, payment_date: new Date().toISOString(), note: 'Частичное погашение долга'
+    }));
+    setPayments(prev => [...prev, ...optimisticPayments]);
+    if (onCustomerUpdated) onCustomerUpdated(updatedCustomer);
+    try {
+      const created = await Promise.all(distribution.map(d => base44.entities.DebtPayment.create({
+        business_id: business.id, customer_id: c.id, sale_id: d.sale_id,
+        amount: d.amount, payment_date: new Date().toISOString(), note: 'Частичное погашение долга'
+      })));
       await base44.entities.Customer.update(c.id, {
         total_debt: updatedCustomer.total_debt, total_paid: updatedCustomer.total_paid
       });
-      setPayments(prev => [...prev, ...created]);
-      if (onCustomerUpdated) onCustomerUpdated(updatedCustomer);
+      const tempIds = new Set(optimisticPayments.map(p => p.id));
+      setPayments(prev => [...prev.filter(p => !tempIds.has(p.id)), ...created]);
 
       if (bulkNotifyChannels.length > 0) {
         // Пересчитываем остатки по всем долгам после распределения оплаты
@@ -317,6 +338,11 @@ export default function CustomerDetail({ customer, onBack, onEdit, onDelete, bus
         notifyCustomerChannels({ customer: c, channels: bulkNotifyChannels, message, emailSubject: `Оплата долга — ${business?.name || ''}` });
       }
       setBulkPayOpen(false); setBulkPayAmount(''); setBulkNotifyChannels([]);
+    } catch (error) {
+      const tempIds = new Set(optimisticPayments.map(p => p.id));
+      setPayments(prev => prev.filter(p => !tempIds.has(p.id)));
+      if (onCustomerUpdated) onCustomerUpdated(c);
+      toast({ title: 'Не удалось сохранить оплату', description: 'Изменения отменены — попробуйте ещё раз.', variant: 'destructive' });
     } finally { setBulkPaySaving(false); }
   };
 

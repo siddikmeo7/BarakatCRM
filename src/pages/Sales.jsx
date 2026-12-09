@@ -1137,6 +1137,7 @@ export default function Sales() {
           customer={customers.find(c => c.id === selectedSale.customer_id)}
           onClose={() => setSelectedSale(null)}
           onUpdated={() => { loadData(); setSelectedSale(null); }}
+          onOptimistic={(patch) => setSales(prev => prev.map(s => (s.id === patch.id ? { ...s, ...patch } : s)))}
         />
       )}
 

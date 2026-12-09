@@ -32,11 +32,12 @@
 /* 2. Минимальная область нажатия 44×44 — только на сенсорных экранах,
    чтобы рабочий стол оставался прежним. Сам значок не увеличивается. */
 @media (pointer: coarse) {
-  /* Кнопки-иконки в шапке, меню и карточках */
+  /* Кнопки-иконки в шапке, меню, карточках и строках списков */
   .tk-btn.ic,
   .ep-act,
   .sh-lr-edit,
-  .wh-wh .edit {
+  .wh-wh .edit,
+  .native-tab {
     min-width: 44px;
     min-height: 44px;
   }
@@ -53,12 +54,16 @@
   /* Переключатели вида и небольшие вкладки-иконки */
   .ep-seg button,
   .sh-view button,
-  .wh-seg button {
+  .wh-seg button,
+  .tk-btn,
+  .sh-btn,
+  .wh-btn,
+  .ep-btn {
     min-width: 44px;
     min-height: 44px;
   }
 
-  /* Фильтры и чипы: удобно нажимать пальцем */
+  /* Чипы фильтров: высота 44, ширина — по содержимому */
   .sh-chip,
   .wh-chip,
   .ep-chip,
@@ -69,17 +74,23 @@
     min-width: 44px;
   }
 
-  /* Кнопки в шапках таблиц и меню */
-  .sh-btn,
-  .wh-btn,
+  /* Триггеры выпадающих списков (Radix Select) и маленькие кнопки-иконки
+     вида «p-1 / p-1.5» в карточках и таблицах */
+  [role="combobox"],
+  button[role="combobox"],
+  button.p-1,
+  button.p-1\.5 {
+    min-height: 44px;
+  }
+  button.p-1,
+  button.p-1\.5 {
+    min-width: 44px;
+  }
+
+  /* Кнопки в шапках таблиц */
   .sh-tbl button,
   .wh-tbl button {
     min-height: 44px;
-  }
-
-  /* Нижние вкладки приложения */
-  .native-tab {
-    min-height: 56px;
   }
 }
 
@@ -106,4 +117,14 @@
 }
 .native-tab-label {
   font-size: 12px;
+}
+
+/* Мелкие размеры текста в разметке: 9–11px поднимаем до 12px,
+   иначе подписи на телефоне не читаются. Раскладку это не ломает,
+   потому что подписи и раньше были однострочными. */
+.text-\[9px\],
+.text-\[10px\],
+.text-\[11px\] {
+  font-size: 12px;
+  line-height: 1.35;
 }

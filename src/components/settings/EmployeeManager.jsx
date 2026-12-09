@@ -114,6 +114,9 @@ function EmployeeCard({ employee, business, onDelete, onUpdate }) {
   const [perms, setPerms] = useState(employee.permissions || {});
   const [isAdmin, setIsAdmin] = useState(employee.is_admin || false);
   const [saving, setSaving] = useState(false);
+  // Оптимистичное состояние: переключатель срабатывает сразу, при ошибке — откат
+  const [activeOverride, setActiveOverride] = useState(null);
+  const isActive = activeOverride ?? employee.is_active;
 
   const handleSavePerms = async () => {
     setSaving(true);
@@ -124,8 +127,15 @@ function EmployeeCard({ employee, business, onDelete, onUpdate }) {
   };
 
   const handleToggleActive = async () => {
-    await base44.functions.invoke('manageEmployee', { action: 'update', business_id: employee.business_id, employee_id: employee.id, changes: { is_active: !employee.is_active } });
-    onUpdate();
+    const next = !isActive;
+    setActiveOverride(next);
+    try {
+      await base44.functions.invoke('manageEmployee', { action: 'update', business_id: employee.business_id, employee_id: employee.id, changes: { is_active: next } });
+      onUpdate();
+    } catch (e) {
+      setActiveOverride(employee.is_active);
+      toast({ title: 'Не удалось изменить статус', description: 'Изменения отменены — попробуйте ещё раз.', variant: 'destructive' });
+    }
   };
 
   const groupedPerms = ALL_PERMISSIONS.reduce((acc, p) => {
@@ -137,7 +147,7 @@ function EmployeeCard({ employee, business, onDelete, onUpdate }) {
   const activeCount = isAdmin ? ALL_PERMISSIONS.length : ALL_PERMISSIONS.filter(p => perms[p.key]).length;
 
   return (
-    <div className={cn('border rounded-xl overflow-hidden', employee.is_active ? 'border-slate-200' : 'border-slate-200 opacity-60')}>
+    <div className={cn('border rounded-xl overflow-hidden', isActive ? 'border-slate-200' : 'border-slate-200 opacity-60')}>
       {/* Header */}
       <div className="flex items-center gap-3 p-4 bg-white">
         <div className="flex-shrink-0">
@@ -149,7 +159,7 @@ function EmployeeCard({ employee, business, onDelete, onUpdate }) {
             {employee.is_admin && (
               <span className="text-xs bg-gradient-to-r from-indigo-500 to-purple-500 text-white px-2 py-0.5 rounded-full font-bold">👑 АДМИН</span>
             )}
-            {!employee.is_active && (
+            {!isActive && (
               <span className="text-xs bg-slate-100 text-slate-500 px-2 py-0.5 rounded-full">Неактивен</span>
             )}
           </div>
@@ -159,10 +169,10 @@ function EmployeeCard({ employee, business, onDelete, onUpdate }) {
         <div className="flex items-center gap-1 flex-shrink-0">
           <button
             onClick={handleToggleActive}
-            className={cn('p-2 rounded-lg text-xs', employee.is_active ? 'hover:bg-yellow-50 text-yellow-600' : 'hover:bg-green-50 text-green-600')}
-            title={employee.is_active ? 'Деактивировать' : 'Активировать'}
+            className={cn('p-2 rounded-lg text-xs', isActive ? 'hover:bg-yellow-50 text-yellow-600' : 'hover:bg-green-50 text-green-600')}
+            title={isActive ? 'Деактивировать' : 'Активировать'}
           >
-            {employee.is_active ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
+            {isActive ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
           </button>
           <button
             onClick={() => { setExpanded(!expanded); setEditing(false); }}
@@ -282,6 +292,9 @@ export default function EmployeeManager({ business, employees, onUpdate }) {
   const [availableRoles, setAvailableRoles] = useState([]);
   const [showDeleted, setShowDeleted] = useState(false);
   const deletedEmployees = employees.filter(e => e.deleted_at);
+  // Скрытые сразу после удаления — до перезагрузки списка с сервера
+  const [hiddenIds, setHiddenIds] = useState([]);
+  const visibleEmployees = employees.filter(e => !e.deleted_at && !hiddenIds.includes(e.id));
 
   useEffect(() => {
     if (business?.id) {
@@ -392,12 +405,15 @@ export default function EmployeeManager({ business, employees, onUpdate }) {
       'Действие необратимо.'
     );
     if (!ok) return;
+    // Оптимистично убираем из списка; при ошибке возвращаем строку на место
+    setHiddenIds(prev => [...prev, id]);
     try {
       await base44.functions.invoke('manageEmployee', { action: 'delete', business_id: business.id, employee_id: id });
       toast({ title: 'Сотрудник удалён', description: `«${emp?.name || ''}» удалён из системы, его данные сохранены` });
       onUpdate();
     } catch (e) {
       console.error('Error deleting employee:', e);
+      setHiddenIds(prev => prev.filter(x => x !== id));
       toast({ title: 'Ошибка', description: 'Не удалось удалить сотрудника', variant: 'destructive' });
     }
   };
@@ -417,7 +433,7 @@ export default function EmployeeManager({ business, employees, onUpdate }) {
     <div className="space-y-4">
       {/* Header */}
       <div className="flex items-center justify-between">
-        <p className="text-sm text-slate-600">{employees.filter(e => !e.deleted_at).length} сотрудник(ов)</p>
+        <p className="text-sm text-slate-600">{visibleEmployees.length} сотрудник(ов)</p>
         <Button onClick={() => { setAddDialog(true); resetForm(); }} className="bg-indigo-600 hover:bg-indigo-700 gap-2">
           <Plus className="w-4 h-4" /> Добавить сотрудника
         </Button>
@@ -425,12 +441,12 @@ export default function EmployeeManager({ business, employees, onUpdate }) {
 
       {/* List */}
       <div className="space-y-3">
-        {employees.filter(e => !e.deleted_at).map(emp => (
+        {visibleEmployees.map(emp => (
           <div key={emp.id} onClick={() => { setSelectedEmployee(emp); setDetailDialog(true); }} className="cursor-pointer">
             <EmployeeCard employee={emp} business={business} onDelete={handleDelete} onUpdate={onUpdate} />
           </div>
         ))}
-        {employees.filter(e => !e.deleted_at).length === 0 && (
+        {visibleEmployees.length === 0 && (
           <div className="text-center py-10 text-slate-400">
             <UserCheck className="w-10 h-10 mx-auto mb-2 opacity-40" />
             <p className="text-sm">Сотрудники пока не добавлены</p>
