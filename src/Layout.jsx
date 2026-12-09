@@ -815,8 +815,8 @@ export default function Layout({ children, currentPageName }) {
 
       {/* === ВЕРХНЯЯ ПАНЕЛЬ (стиль терминала) === */}
       <header className="tk-topbar fixed top-0 left-0 right-0 h-14 z-40 flex items-center px-3 sm:px-4 gap-2">
-        {/* Назад — только в приложении: возвращает на предыдущий экран раздела */}
-        {isNative && !isNativeRoot && <BackButton variant="icon" className="flex-shrink-0" />}
+        {/* Назад: на всех экранах, кроме главных разделов */}
+        {!isNativeRoot && <BackButton variant="icon" className="flex-shrink-0" />}
 
         {/* Кнопка меню */}
         <button

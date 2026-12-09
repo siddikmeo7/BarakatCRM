@@ -1,4 +1,5 @@
 import React, { useState, useEffect } from 'react';
+import PullToRefresh from '@/components/ui/PullToRefresh';
 import { base44 } from '@/api/base44Client';
 import { useEmployeeAccess } from '@/components/permissions/useEmployeeAccess';
 import PageHeader from '@/components/ui/PageHeader';
@@ -243,6 +244,7 @@ export default function Returns() {
   }
 
   return (
+    <PullToRefresh onRefresh={loadData}>
     <div className="space-y-3">
       <div className="flex items-center justify-between gap-2">
         <div>
@@ -622,5 +624,6 @@ export default function Returns() {
         </DialogContent>
       </Dialog>
     </div>
+    </PullToRefresh>
   );
 }

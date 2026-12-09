@@ -1,5 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import PullToRefresh from '@/components/ui/PullToRefresh';
+import { toast } from '@/components/ui/use-toast';
 import { base44 } from '@/api/base44Client';
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { Input } from '@/components/ui/input';
@@ -207,7 +208,10 @@ export default function Expenses() {
 
   const handleDelete = async (expense) => {
     if (!window.confirm(`Удалить расход "${expense.category}" на ${expense.amount} с.?`)) return;
+    // Оптимистично убираем строку из списка; при ошибке возвращаем как было
+    const snapshot = expenses;
     setDeleting(expense.id);
+    setExpenses(prev => prev.filter(e => e.id !== expense.id));
     try {
       const user = await base44.auth.me().catch(() => ({ email: 'unknown' }));
       const emp = window.__barakatEmployee;
@@ -224,6 +228,9 @@ export default function Expenses() {
         description: `Удалён расход: ${expense.category} — ${expense.amount} с.`,
       });
       loadData();
+    } catch (error) {
+      setExpenses(snapshot);
+      toast({ title: 'Не удалось удалить расход', description: 'Изменения отменены — попробуйте ещё раз.', variant: 'destructive' });
     } finally {
       setDeleting(null);
     }

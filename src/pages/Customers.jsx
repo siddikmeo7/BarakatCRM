@@ -2,6 +2,7 @@ import React, { useState, useEffect, useMemo } from 'react';
 import { base44 } from '@/api/base44Client';
 import SearchInput from '@/components/filters/SearchInput';
 import PullToRefresh from '@/components/ui/PullToRefresh';
+import { toast } from '@/components/ui/use-toast';
 import { Button } from '@/components/ui/button';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import {
@@ -205,8 +206,12 @@ export default function Customers() {
 
   const handleDelete = async (customerId) => {
     if (!confirm('Удалить этого клиента? Все его долги и платежи тоже будут удалены.')) return;
+    // Оптимистично убираем клиента из списка; при ошибке возвращаем как было
+    const snapshot = customers;
+    setCustomers(prev => prev.filter(c => c.id !== customerId));
     const customer = customers.find(c => c.id === customerId);
     const userContext = getCurrentUserContext();
+    try {
     const debtSales = await base44.entities.Sale.filter({ customer_id: customerId, is_debt: true });
     for (const sale of debtSales) {
       await base44.entities.Sale.delete(sale.id);
@@ -229,6 +234,10 @@ export default function Customers() {
       });
     } catch (e) { console.error('ActivityLog error:', e); }
     await loadData();
+    } catch (error) {
+      setCustomers(snapshot);
+      toast({ title: 'Не удалось удалить клиента', description: 'Изменения отменены — попробуйте ещё раз.', variant: 'destructive' });
+    }
   };
 
   // ===== Summary Stats =====

@@ -3,6 +3,7 @@ import { base44 } from '@/api/base44Client';
 import PageHeader from '@/components/ui/PageHeader';
 import SearchInput from '@/components/filters/SearchInput';
 import PullToRefresh from '@/components/ui/PullToRefresh';
+import { toast } from '@/components/ui/use-toast';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
@@ -422,6 +423,9 @@ export default function Products() {
 
   const handleDelete = async (productId) => {
     if (confirm(t(lang, 'prod_delete_confirm'))) {
+      // Оптимистично убираем товар из списка; при ошибке возвращаем как было
+      const snapshot = products;
+      setProducts(prev => prev.filter(p => p.id !== productId));
       try {
         const product = products.find(p => p.id === productId);
         const user = await base44.auth.me();
@@ -444,7 +448,8 @@ export default function Products() {
         }
         await loadData();
       } catch (error) {
-        console.error('Error deleting product:', error);
+        setProducts(snapshot);
+        toast({ title: 'Не удалось удалить товар', description: 'Изменения отменены — попробуйте ещё раз.', variant: 'destructive' });
       }
     }
   };

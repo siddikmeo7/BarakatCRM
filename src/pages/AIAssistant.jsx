@@ -1,4 +1,5 @@
 import React, { useState, useEffect, useRef } from 'react';
+import PullToRefresh from '@/components/ui/PullToRefresh';
 import { base44 } from '@/api/base44Client';
 import { t } from '@/components/i18n/translations';
 import { Button } from '@/components/ui/button';
@@ -505,6 +506,7 @@ ${newMessages.slice(-10).map(m => `${m.role === 'user' ? 'Пользовател
   }
 
   return (
+    <PullToRefresh onRefresh={loadData}>
     <div className="h-[calc(100vh-5.5rem)] lg:h-[calc(100vh-7.5rem)] flex overflow-hidden bg-slate-50 dark:bg-slate-950">
 
       {/* Mobile sidebar overlay */}
@@ -692,5 +694,6 @@ ${newMessages.slice(-10).map(m => `${m.role === 'user' ? 'Пользовател
 
 
     </div>
+    </PullToRefresh>
   );
 }

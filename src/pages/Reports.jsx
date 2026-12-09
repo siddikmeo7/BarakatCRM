@@ -853,7 +853,7 @@ export default function Reports() {
 
   return (
     <PullToRefresh onRefresh={loadData}>
-    <div className="space-y-5 pb-10">
+    <div className="rp-page space-y-5 pb-10">
       {/* Header */}
       <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
         <div>

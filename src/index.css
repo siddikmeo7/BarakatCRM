@@ -1925,3 +1925,41 @@ html.native-app .tk-drawer { padding-top: env(safe-area-inset-top); }
   from { transform: translateY(100%); }
   to { transform: translateY(0); }
 }
+
+/* ===== Телефоны: таблицы складов и отчётов =====
+   Ниже 640px лишние колонки скрываются, строка товара склада собирается
+   в компактную ленту без горизонтальной прокрутки, а широкие таблицы
+   отчётов прокручиваются вбок вместо сжатия.
+   Раскладка на компьютере и планшете не меняется. */
+@media (max-width: 640px) {
+  /* Товары выбранного склада: без обрезки и без прокрутки вбок */
+  .sh-scroll-in { min-width: 0; }
+  .sh-dtr.h { display: none; }
+  .sh-dtr {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 6px 10px;
+    padding: 12px 14px;
+  }
+  /* Оставляем товар, коробки, прибыль, цену продажи и выбор */
+  .sh-dtr > *:nth-child(1),
+  .sh-dtr > *:nth-child(2),
+  .sh-dtr > *:nth-child(5),
+  .sh-dtr > *:nth-child(6),
+  .sh-dtr > *:nth-child(7) {
+    display: none;
+  }
+  .sh-dtr > *:nth-child(3) { flex: 1 1 100%; }
+
+  /* Таблицы отчётов: прокрутка по горизонтали */
+  .rp-page table {
+    display: block;
+    overflow-x: auto;
+    white-space: nowrap;
+  }
+  .rp-page table th,
+  .rp-page table td {
+    white-space: nowrap;
+  }
+}

@@ -32,6 +32,7 @@
 /* 2. Минимальная область нажатия 44×44 — только на сенсорных экранах,
    чтобы рабочий стол оставался прежним. Сам значок не увеличивается. */
 @media (pointer: coarse) {
+  /* Кнопки-иконки в шапке, меню и карточках */
   .tk-btn.ic,
   .ep-act,
   .sh-lr-edit,
@@ -39,38 +40,70 @@
     min-width: 44px;
     min-height: 44px;
   }
-  /* В плотных списках и карточках — 40px, чтобы строки не «разъезжались» */
+
+  /* Кнопки-иконки в плотных списках и карточках — 40px,
+     чтобы строки не «разъезжались» */
   .ep-card .ep-act,
   .ep-lacts .ep-act,
   .ep-box .ep-act {
     min-width: 40px;
     min-height: 40px;
   }
-  /* Кнопки-иконки в шапках таблиц и меню */
+
+  /* Переключатели вида и небольшие вкладки-иконки */
+  .ep-seg button,
+  .sh-view button,
+  .wh-seg button {
+    min-width: 44px;
+    min-height: 44px;
+  }
+
+  /* Фильтры и чипы: удобно нажимать пальцем */
+  .sh-chip,
+  .wh-chip,
+  .ep-chip,
+  .ep-chip-i {
+    min-height: 44px;
+  }
+  .ep-chip-i {
+    min-width: 44px;
+  }
+
+  /* Кнопки в шапках таблиц и меню */
+  .sh-btn,
+  .wh-btn,
   .sh-tbl button,
   .wh-tbl button {
-    min-height: 40px;
+    min-height: 44px;
+  }
+
+  /* Нижние вкладки приложения */
+  .native-tab {
+    min-height: 56px;
   }
 }
 
-/* 3. Минимальный размер подписей — 11px вместо 9–10px.
+/* 3. Минимальный размер подписей — 12px вместо 9–11px.
    Иерархия сохраняется: подпись остаётся мельче основного текста. */
 .tk-cap,
 .wh-cap,
 .sh-cap,
 .ep-cap {
-  font-size: 11px;
+  font-size: 12px;
 }
 .ep-card .ep-cd,
 .ep-cmeta,
 .ep-bv em,
 .ep-chip em,
 .ep-ls {
-  font-size: 11px;
+  font-size: 12px;
 }
 .dark main th,
 .tk-tbl th,
 .wh-tbl th,
 .sh-th {
-  font-size: 11px;
+  font-size: 12px;
+}
+.native-tab-label {
+  font-size: 12px;
 }

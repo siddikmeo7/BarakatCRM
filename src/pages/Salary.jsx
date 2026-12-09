@@ -1,4 +1,5 @@
 import React, { useState, useEffect, useMemo } from 'react';
+import PullToRefresh from '@/components/ui/PullToRefresh';
 import { base44 } from '@/api/base44Client';
 import { SALARY_HERO_IMG } from '@/components/salary/salaryDesign';
 import DateFilter from '@/components/filters/DateFilter';
@@ -341,6 +342,7 @@ export default function Salary() {
   const currentMethod = methodDialogEmp ? getSalaryMethod(methodDialogEmp.salary_method || 'per_box') : null;
 
   return (
+    <PullToRefresh onRefresh={loadData}>
     <div className="space-y-5">
       <BackButton className="mb-2" />
 
@@ -679,5 +681,6 @@ export default function Salary() {
         />
       )}
     </div>
+    </PullToRefresh>
   );
 }
