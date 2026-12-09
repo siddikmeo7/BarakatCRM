@@ -163,14 +163,19 @@ export default function ProfileDetailDialog({ open, onClose, user, currentEmploy
         });
       } else {
         // Employee — save to Employee entity
-        await base44.entities.Employee.update(currentEmployee.id, {
-          full_name: personalInfo.full_name,
-          phone: personalInfo.phone,
-          phone2: personalInfo.phone2,
-          whatsapp: personalInfo.whatsapp,
-          telegram: personalInfo.telegram,
-          age: personalInfo.age ? Number(personalInfo.age) : null,
-          address: personalInfo.address,
+        await base44.functions.invoke('manageEmployee', {
+          action: 'update',
+          business_id: currentEmployee.business_id,
+          employee_id: currentEmployee.id,
+          changes: {
+            full_name: personalInfo.full_name,
+            phone: personalInfo.phone,
+            phone2: personalInfo.phone2,
+            whatsapp: personalInfo.whatsapp,
+            telegram: personalInfo.telegram,
+            age: personalInfo.age ? Number(personalInfo.age) : null,
+            address: personalInfo.address,
+          },
         });
         if (window.__barakatEmployee) {
           window.__barakatEmployee = { ...window.__barakatEmployee, ...personalInfo };
@@ -221,7 +226,12 @@ export default function ProfileDetailDialog({ open, onClose, user, currentEmploy
               currentAvatar={avatarUrl}
               onSave={async (url) => {
                 if (currentEmployee) {
-                  await base44.entities.Employee.update(currentEmployee.id, { avatar_url: url });
+                  await base44.functions.invoke('manageEmployee', {
+                    action: 'update',
+                    business_id: currentEmployee.business_id,
+                    employee_id: currentEmployee.id,
+                    changes: { avatar_url: url },
+                  });
                   if (window.__barakatEmployee) window.__barakatEmployee = { ...window.__barakatEmployee, avatar_url: url };
                 } else {
                   await base44.auth.updateMe({ avatar_url: url });

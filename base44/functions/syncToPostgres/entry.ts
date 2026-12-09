@@ -29,15 +29,14 @@ async function ensureTables(sql) {
   }
 }
 
-Deno.serve(async (req) => {
+export default async function (req) {
   let sql;
   try {
     const base44 = createClientFromRequest(req);
-    const body = await req.json();
+    const body = await req.json().catch(() => ({}));
 
     // Требуем вход: функция трогает внешнюю БД владельца.
-    let user = null;
-    try { user = await base44.auth.me(); } catch { user = null; }
+    const user = await base44.auth.me().catch((e) => (e.status === 401 ? null : Promise.reject(e)));
     if (!user) {
       return Response.json({ error: 'Unauthorized' }, { status: 401 });
     }
@@ -80,29 +79,10 @@ Deno.serve(async (req) => {
     }
 
     // --- ENTITY EVENT MODE (called by automations) ---
-    const { event, data } = body;
-    if (!event) {
+    const { event } = body;
+    if (!event?.entity_name || !event?.entity_id) {
       await sql.end();
       return Response.json({ error: 'No event provided' }, { status: 400 });
-    }
-
-    // Авторизация: админ платформы может всё; иначе вызывающий должен
-    // принадлежать бизнесу, к которому относится запись.
-    if (!isPlatformAdmin) {
-      let businessId = data?.business_id;
-      if (!businessId && event.type !== 'delete') {
-        const rows = await base44.asServiceRole.entities[event.entity_name].filter({ id: event.entity_id });
-        businessId = rows[0]?.business_id;
-      }
-      if (!businessId) {
-        await sql.end();
-        return Response.json({ error: 'Forbidden' }, { status: 403 });
-      }
-      const access = await verifyBusinessAccess(base44, businessId);
-      if (!access.authorized) {
-        await sql.end();
-        return Response.json({ error: access.error }, { status: access.status });
-      }
     }
 
     const tableName = ENTITY_TABLE_MAP[event.entity_name];
@@ -111,15 +91,53 @@ Deno.serve(async (req) => {
       return Response.json({ error: `Unknown entity: ${event.entity_name}` }, { status: 400 });
     }
 
-    if (event.type === 'delete') {
-      await sql.unsafe(`DELETE FROM ${tableName} WHERE id = $1`, [event.entity_id]);
-    } else {
-      let recordData = data;
-      if (!recordData) {
-        const rows = await base44.asServiceRole.entities[event.entity_name].filter({ id: event.entity_id });
-        recordData = rows[0] || null;
+    // Авторизация: данные из тела запроса никогда не пишутся в базу.
+    // Запись всегда перечитывается на сервере, и её бизнес проверяется по вызывающему.
+    let scopeBusinessId: string | null = null;
+    if (!isPlatformAdmin) {
+      // Записи бизнеса целиком — только администратор платформы.
+      if (event.entity_name === 'Business') {
+        await sql.end();
+        return Response.json({ error: 'Forbidden' }, { status: 403 });
       }
+      if (event.type === 'delete') {
+        // Удалённую запись перечитать нельзя — берём бизнес из события,
+        // но сам DELETE ниже ограничен этим бизнесом.
+        scopeBusinessId = body?.data?.business_id || event?.data?.business_id || null;
+      } else {
+        const rows = await base44.asServiceRole.entities[event.entity_name].filter({ id: event.entity_id });
+        scopeBusinessId = rows[0]?.business_id || null;
+      }
+      if (!scopeBusinessId) {
+        await sql.end();
+        return Response.json({ error: 'Forbidden' }, { status: 403 });
+      }
+      const access = await verifyBusinessAccess(base44, scopeBusinessId);
+      if (!access.authorized) {
+        await sql.end();
+        return Response.json({ error: access.error }, { status: access.status });
+      }
+    }
+
+    if (event.type === 'delete') {
+      if (isPlatformAdmin) {
+        await sql.unsafe(`DELETE FROM ${tableName} WHERE id = $1`, [event.entity_id]);
+      } else {
+        // Удаляем строку, только если она принадлежит проверенному бизнесу.
+        await sql.unsafe(
+          `DELETE FROM ${tableName} WHERE id = $1 AND data->>'business_id' = $2`,
+          [event.entity_id, scopeBusinessId]
+        );
+      }
+    } else {
+      // Источник истины — запись в приложении, а не тело запроса.
+      const rows = await base44.asServiceRole.entities[event.entity_name].filter({ id: event.entity_id });
+      const recordData = rows[0] || null;
       if (recordData) {
+        if (!isPlatformAdmin && recordData.business_id !== scopeBusinessId) {
+          await sql.end();
+          return Response.json({ error: 'Forbidden' }, { status: 403 });
+        }
         const dataJson = JSON.stringify(recordData);
         await sql.unsafe(
           `INSERT INTO ${tableName} (id, data, updated_at) VALUES ($1, $2::jsonb, NOW())
@@ -137,4 +155,4 @@ Deno.serve(async (req) => {
     if (sql) { try { await sql.end(); } catch (_) {} }
     return Response.json({ error: error.message || String(error), detail: JSON.stringify(error) }, { status: 500 });
   }
-});
+}

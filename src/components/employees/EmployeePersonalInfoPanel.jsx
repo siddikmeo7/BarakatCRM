@@ -22,14 +22,19 @@ export default function EmployeePersonalInfoPanel({ employee, onSaved }) {
   const handleSave = async () => {
     setSaving(true);
     try {
-      await base44.entities.Employee.update(employee.id, {
-        full_name: info.full_name,
-        phone: info.phone,
-        phone2: info.phone2,
-        whatsapp: info.whatsapp,
-        telegram: info.telegram,
-        age: info.age ? Number(info.age) : null,
-        address: info.address,
+      await base44.functions.invoke('manageEmployee', {
+        action: 'update',
+        business_id: employee.business_id,
+        employee_id: employee.id,
+        changes: {
+          full_name: info.full_name,
+          phone: info.phone,
+          phone2: info.phone2,
+          whatsapp: info.whatsapp,
+          telegram: info.telegram,
+          age: info.age ? Number(info.age) : null,
+          address: info.address,
+        },
       });
       if (window.__barakatEmployee) {
         window.__barakatEmployee = { ...window.__barakatEmployee, ...info };

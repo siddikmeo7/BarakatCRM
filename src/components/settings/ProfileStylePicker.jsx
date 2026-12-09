@@ -25,9 +25,11 @@ export default function ProfileStylePicker({ currentEmployee, user, onSaved }) {
     setSaved(false);
     try {
       if (currentEmployee?.id) {
-        await base44.entities.Employee.update(currentEmployee.id, {
-          profile_sticker: sticker,
-          profile_frame: frame,
+        await base44.functions.invoke('manageEmployee', {
+          action: 'update',
+          business_id: currentEmployee.business_id,
+          employee_id: currentEmployee.id,
+          changes: { profile_sticker: sticker, profile_frame: frame },
         });
         if (window.__barakatEmployee) {
           window.__barakatEmployee = { ...window.__barakatEmployee, profile_sticker: sticker, profile_frame: frame };

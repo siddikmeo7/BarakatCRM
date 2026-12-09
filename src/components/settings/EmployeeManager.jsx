@@ -117,14 +117,14 @@ function EmployeeCard({ employee, business, onDelete, onUpdate }) {
 
   const handleSavePerms = async () => {
     setSaving(true);
-    await base44.entities.Employee.update(employee.id, { permissions: perms, is_admin: isAdmin });
+    await base44.functions.invoke('manageEmployee', { action: 'update', business_id: employee.business_id, employee_id: employee.id, changes: { permissions: perms, is_admin: isAdmin } });
     onUpdate();
     setEditing(false);
     setSaving(false);
   };
 
   const handleToggleActive = async () => {
-    await base44.entities.Employee.update(employee.id, { is_active: !employee.is_active });
+    await base44.functions.invoke('manageEmployee', { action: 'update', business_id: employee.business_id, employee_id: employee.id, changes: { is_active: !employee.is_active } });
     onUpdate();
   };
 
@@ -323,48 +323,43 @@ export default function EmployeeManager({ business, employees, onUpdate }) {
   };
 
   const handleAdd = async () => {
-    if (!form.name || !form.user_email || !form.password) return;
+    if (!form.name || !form.user_email) return;
     setSaving(true);
     try {
       const finalCode = form.loginCode || generateEmployeeCode();
       setCreatedCode(finalCode);
       if (!form.loginCode) setForm(f => ({ ...f, loginCode: finalCode }));
-      
-      // СНАЧАЛА отправляем письмо с открытым паролем
+
+      // Создаём сотрудника на сервере — права проверяются там же
+      const res = await base44.functions.invoke('manageEmployee', {
+        action: 'create',
+        business_id: business.id,
+        employee: {
+          name: form.name,
+          user_email: form.user_email.trim().toLowerCase(),
+          phone: form.phone,
+          role: form.role,
+          permissions: form.permissions,
+          role_id: form.role_id || null,
+          is_active: true,
+          login_session_token: finalCode,
+        },
+      });
+      const newEmp = res?.data?.employee;
+
+      // Письмо-приглашение: данные берутся из записи сотрудника на сервере
       let emailDelivered = false;
       try {
-        const res = await base44.functions.invoke('sendEmployeeInviteEmail', {
-          email: form.user_email,
-          employeeName: form.name,
+        await base44.functions.invoke('sendEmployeeInviteEmail', {
           businessId: business.id,
-          businessName: business.name,
-          roleId: 'custom',
-          permissions: form.permissions,
-          employeePassword: form.password,
-          loginCode: finalCode,
+          employeeId: newEmp?.id,
         });
-        emailDelivered = !res?.data?.error;
-        setEmailStatus(emailDelivered ? 'sent' : 'failed');
+        emailDelivered = true;
+        setEmailStatus('sent');
       } catch (e) {
         console.error('Error sending email:', e);
         setEmailStatus('failed');
       }
-
-      // ПОТОМ хешируем пароль и создаём сотрудника
-      const { data: { hash } } = await base44.functions.invoke('hashPassword', { password: form.password });
-      
-      const newEmp = await base44.entities.Employee.create({
-        name: form.name,
-        user_email: form.user_email.trim().toLowerCase(),
-        phone: form.phone,
-        role: form.role,
-        password: hash,
-        permissions: form.permissions,
-        business_id: business.id,
-        role_id: form.role_id || null,
-        is_active: true,
-        login_session_token: finalCode,
-      });
 
       // Приглашаем пользователя в систему с email
       try { await base44.users.inviteUser(form.user_email, 'user'); } catch (e) {}
@@ -398,7 +393,7 @@ export default function EmployeeManager({ business, employees, onUpdate }) {
     );
     if (!ok) return;
     try {
-      await base44.entities.Employee.delete(id);
+      await base44.functions.invoke('manageEmployee', { action: 'delete', business_id: business.id, employee_id: id });
       toast({ title: 'Сотрудник удалён', description: `«${emp?.name || ''}» удалён из системы, его данные сохранены` });
       onUpdate();
     } catch (e) {
@@ -410,7 +405,7 @@ export default function EmployeeManager({ business, employees, onUpdate }) {
   const handlePermanentDelete = async (id) => {
     if (confirm('Полностью удалить сотрудника из системы? Профиль исчезнет из всех списков, но история его продаж сохранится. Действие необратимо.')) {
       try {
-        await base44.entities.Employee.delete(id);
+        await base44.functions.invoke('manageEmployee', { action: 'delete', business_id: business.id, employee_id: id });
         onUpdate();
       } catch (e) {
         console.error('Error permanently deleting employee:', e);
@@ -513,15 +508,6 @@ export default function EmployeeManager({ business, employees, onUpdate }) {
                   </div>
                   <div className="flex items-center justify-between bg-white rounded-lg px-3 py-2 border border-slate-100">
                     <div>
-                      <p className="text-xs text-slate-400">Пароль</p>
-                      <p className="font-mono font-semibold text-slate-900 text-sm">{form.password}</p>
-                    </div>
-                    <button onClick={() => { navigator.clipboard.writeText(form.password); }} className="p-1.5 hover:bg-slate-50 rounded">
-                      <Copy className="w-4 h-4 text-indigo-500" />
-                    </button>
-                  </div>
-                  <div className="flex items-center justify-between bg-white rounded-lg px-3 py-2 border border-slate-100">
-                    <div>
                       <p className="text-xs text-slate-400">Код входа</p>
                       <p className="font-mono font-semibold text-slate-900 text-sm tracking-widest">{form.loginCode || createdCode || 'авто'}</p>
                     </div>
@@ -532,8 +518,8 @@ export default function EmployeeManager({ business, employees, onUpdate }) {
                 </div>
                 <p className="text-xs text-slate-500">
                   {emailStatus === 'sent'
-                    ? '✅ Сотрудник должен войти с этой почтой и своим паролем'
-                    : 'Передайте сотруднику: почту, пароль и код входа'}
+                    ? '✅ Сотрудник должен войти с этой почтой и кодом входа'
+                    : 'Передайте сотруднику: почту и код входа'}
                 </p>
               </div>
               <Button className="w-full" variant="outline" onClick={() => { setAddDialog(false); resetForm(); }}>Готово</Button>
@@ -566,19 +552,6 @@ export default function EmployeeManager({ business, employees, onUpdate }) {
                     <div>
                       <Label>Email *</Label>
                       <Input type="email" value={form.user_email} onChange={e => setForm(f => ({ ...f, user_email: e.target.value }))} placeholder="email@example.com" className="mt-1.5" />
-                    </div>
-                    <div>
-                      <div className="flex items-center justify-between mb-1.5">
-                        <Label>Пароль *</Label>
-                        <button 
-                          type="button"
-                          onClick={() => setForm(f => ({ ...f, password: generateStrongPassword() }))}
-                          className="text-xs text-indigo-600 hover:text-indigo-700 font-medium"
-                        >
-                          🔐 Генерировать
-                        </button>
-                      </div>
-                      <Input type="password" value={form.password || ''} onChange={e => setForm(f => ({ ...f, password: e.target.value }))} placeholder="Пароль для входа" className="mt-1.5" />
                     </div>
                     <div>
                       <Label>Код входа (опционально)</Label>
@@ -641,7 +614,7 @@ export default function EmployeeManager({ business, employees, onUpdate }) {
 
                   <Button
                     onClick={() => setStep(2)}
-                    disabled={!form.name || !form.user_email || !form.password}
+                    disabled={!form.name || !form.user_email}
                     className="w-full bg-indigo-600 hover:bg-indigo-700"
                   >
                     Далее — Настроить права →

@@ -258,7 +258,7 @@ export default function EmployeePermissionsDialog({ employee, onClose, onSaved, 
         const currentUser = await base44.auth.me();
         updateData.change_history = [...(employee.change_history || []), { timestamp: new Date().toISOString(), by_email: currentUser.email, changes }];
       }
-      await base44.entities.Employee.update(employee.id, updateData);
+      await base44.functions.invoke('manageEmployee', { action: 'update', business_id: employee.business_id, employee_id: employee.id, changes: updateData });
       await onSaved?.();
       onClose();
     } catch (err) {

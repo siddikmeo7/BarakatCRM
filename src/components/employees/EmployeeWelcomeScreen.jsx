@@ -38,7 +38,12 @@ export default function EmployeeWelcomeScreen({ employee, business, onContinue }
     base44.auth.me().then(u => setUser(u)).catch(() => {});
     // Обновляем время последнего входа
     if (employee?.id) {
-      base44.entities.Employee.update(employee.id, { last_login_at: new Date().toISOString() }).catch(() => {});
+      base44.functions.invoke('manageEmployee', {
+        action: 'update',
+        business_id: employee.business_id || business?.id,
+        employee_id: employee.id,
+        changes: { last_login_at: new Date().toISOString() },
+      }).catch(() => {});
     }
   }, [employee?.id]);
 

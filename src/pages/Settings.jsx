@@ -228,9 +228,10 @@ export default function Settings() {
     try {
       const foundRole = roles.find(r => r.name === newEmployee.role);
       if (!foundRole) { alert(`Роль "${newEmployee.role}" не найдена`); return; }
-      const createdEmp = await base44.entities.Employee.create({ name: newEmployee.name, user_email: newEmployee.user_email, phone: newEmployee.phone, role_id: foundRole.id, permissions: newEmployee.permissions, business_id: business.id, is_active: true });
+      const createdRes = await base44.functions.invoke('manageEmployee', { action: 'create', business_id: business.id, employee: { name: newEmployee.name, user_email: newEmployee.user_email, phone: newEmployee.phone, role_id: foundRole.id, permissions: newEmployee.permissions, is_active: true } });
+      const createdEmp = createdRes?.data?.employee;
       try { await base44.users.inviteUser(newEmployee.user_email, 'user'); } catch (_) {}
-      try { await base44.functions.invoke('sendEmployeeInviteEmail', { email: newEmployee.user_email, employeeName: newEmployee.name, businessId: business.id, businessName: business.name, loginCode: createdEmp.login_session_token || 'XXXXXXXX', accessCode: business.access_code, permissions: newEmployee.permissions, roleId: foundRole.id }); } catch (_) {}
+      try { await base44.functions.invoke('sendEmployeeInviteEmail', { businessId: business.id, employeeId: createdEmp?.id }); } catch (_) {}
       await loadData();
       alert(`✅ Сотрудник ${newEmployee.name} добавлен`);
       setNewEmployee({ name: '', user_email: '', phone: '', role: 'Продавец', permissions: { view_analytics: false, view_profit: false, view_products: true, add_products: true, edit_products: false, delete_products: false, view_sales: true, add_sales: true, edit_sales: false, cancel_sales: false, view_warehouses: true, manage_warehouses: false, view_customers: true, manage_customers: false, view_debts: false, manage_debts: false, manage_returns: false, view_activity_log: false }, custom_permissions: [] });
@@ -253,7 +254,7 @@ export default function Settings() {
     if (!ok) return;
     try {
       localStorage.removeItem(`barakat_emp_token_${employeeId}`);
-      await base44.entities.Employee.delete(employeeId);
+      await base44.functions.invoke('manageEmployee', { action: 'delete', business_id: business.id, employee_id: employeeId });
       setEditingEmployee(null);
       setSelectedEmp(null);
       await loadData();
@@ -267,7 +268,7 @@ export default function Settings() {
   // как действующий и может входить в систему.
   const handleRestoreEmployee = async (id) => {
     try {
-      await base44.entities.Employee.update(id, { deleted_at: null, is_active: true, is_frozen: false });
+      await base44.functions.invoke('manageEmployee', { action: 'update', business_id: business.id, employee_id: id, changes: { deleted_at: null, is_active: true, is_frozen: false } });
       await loadData();
     } catch (e) {
       console.error('Error restoring employee:', e);
@@ -863,10 +864,10 @@ export default function Settings() {
                             <div className="flex items-center gap-2 text-xs"><span className="w-5 h-5 rounded-full bg-indigo-100 flex items-center justify-center flex-shrink-0">🔐</span><span className="text-slate-400 w-20 flex-shrink-0">Права</span><span className="font-medium text-slate-700">{emp.is_admin ? 'Полный доступ' : `${Object.values(emp.permissions || {}).filter(Boolean).length} разрешений`}</span></div>
                           </div>
                           <div className="flex gap-2">
-                            <button onClick={async (e) => { e.stopPropagation(); if (!confirm(`Сбросить сеанс ${emp.name}?`)) return; const history = emp.change_history || []; const newToken = crypto.randomUUID(); await base44.entities.Employee.update(emp.id, { login_session_token: newToken, change_history: [...history, { timestamp: new Date().toISOString(), by_email: user?.email, changes: [{ field: 'session', newValue: 'reset', oldValue: null }] }] }); localStorage.removeItem(`barakat_emp_token_${emp.id}`); setSelectedEmp(null); await loadData(); }} className="flex-1 flex items-center justify-center gap-1.5 py-2 rounded-xl bg-gradient-to-r from-orange-500 to-amber-500 text-white text-xs font-semibold hover:from-orange-600 hover:to-amber-600 transition-all shadow-sm"><LogOut className="w-3.5 h-3.5" />Сбросить сеанс</button>
+                            <button onClick={async (e) => { e.stopPropagation(); if (!confirm(`Сбросить сеанс ${emp.name}?`)) return; const history = emp.change_history || []; const newToken = crypto.randomUUID(); await base44.functions.invoke('manageEmployee', { action: 'update', business_id: business.id, employee_id: emp.id, changes: { login_session_token: newToken, change_history: [...history, { timestamp: new Date().toISOString(), by_email: user?.email, changes: [{ field: 'session', newValue: 'reset', oldValue: null }] }] } }); localStorage.removeItem(`barakat_emp_token_${emp.id}`); setSelectedEmp(null); await loadData(); }} className="flex-1 flex items-center justify-center gap-1.5 py-2 rounded-xl bg-gradient-to-r from-orange-500 to-amber-500 text-white text-xs font-semibold hover:from-orange-600 hover:to-amber-600 transition-all shadow-sm"><LogOut className="w-3.5 h-3.5" />Сбросить сеанс</button>
                             {!emp.is_frozen
-                              ? <button onClick={async (e) => { e.stopPropagation(); if (!confirm(`Заморозить ${emp.name}?`)) return; const history = emp.change_history || []; await base44.entities.Employee.update(emp.id, { is_frozen: true, login_session_token: crypto.randomUUID(), change_history: [...history, { timestamp: new Date().toISOString(), by_email: user?.email, changes: [{ field: 'is_frozen', oldValue: 'false', newValue: 'true' }] }] }); localStorage.removeItem(`barakat_emp_token_${emp.id}`); setSelectedEmp(null); await loadData(); }} className="flex-1 flex items-center justify-center gap-1.5 py-2 rounded-xl bg-gradient-to-r from-blue-500 to-indigo-500 text-white text-xs font-semibold hover:from-blue-600 hover:to-indigo-600 transition-all shadow-sm">🧊 Заморозить</button>
-                              : <button onClick={async (e) => { e.stopPropagation(); const history = emp.change_history || []; await base44.entities.Employee.update(emp.id, { is_frozen: false, change_history: [...history, { timestamp: new Date().toISOString(), by_email: user?.email, changes: [{ field: 'is_frozen', oldValue: 'true', newValue: 'false' }] }] }); setSelectedEmp(null); await loadData(); }} className="flex-1 flex items-center justify-center gap-1.5 py-2 rounded-xl bg-gradient-to-r from-emerald-500 to-teal-500 text-white text-xs font-semibold transition-all shadow-sm"><RefreshCw className="w-3.5 h-3.5" />Разморозить</button>
+                              ? <button onClick={async (e) => { e.stopPropagation(); if (!confirm(`Заморозить ${emp.name}?`)) return; const history = emp.change_history || []; await base44.functions.invoke('manageEmployee', { action: 'update', business_id: business.id, employee_id: emp.id, changes: { is_frozen: true, login_session_token: crypto.randomUUID(), change_history: [...history, { timestamp: new Date().toISOString(), by_email: user?.email, changes: [{ field: 'is_frozen', oldValue: 'false', newValue: 'true' }] }] } }); localStorage.removeItem(`barakat_emp_token_${emp.id}`); setSelectedEmp(null); await loadData(); }} className="flex-1 flex items-center justify-center gap-1.5 py-2 rounded-xl bg-gradient-to-r from-blue-500 to-indigo-500 text-white text-xs font-semibold hover:from-blue-600 hover:to-indigo-600 transition-all shadow-sm">🧊 Заморозить</button>
+                              : <button onClick={async (e) => { e.stopPropagation(); const history = emp.change_history || []; await base44.functions.invoke('manageEmployee', { action: 'update', business_id: business.id, employee_id: emp.id, changes: { is_frozen: false, change_history: [...history, { timestamp: new Date().toISOString(), by_email: user?.email, changes: [{ field: 'is_frozen', oldValue: 'true', newValue: 'false' }] }] } }); setSelectedEmp(null); await loadData(); }} className="flex-1 flex items-center justify-center gap-1.5 py-2 rounded-xl bg-gradient-to-r from-emerald-500 to-teal-500 text-white text-xs font-semibold transition-all shadow-sm"><RefreshCw className="w-3.5 h-3.5" />Разморозить</button>
                             }
                           </div>
                           <div className="flex gap-2">
@@ -880,7 +881,7 @@ export default function Settings() {
                 })}
                 {employees.filter(e => !e.is_frozen).length > 0 && (
                   <div className="mt-2 pt-2 border-t border-slate-100">
-                    <Button variant="outline" size="sm" className="w-full text-orange-600 border-orange-200 hover:bg-orange-50 gap-2" onClick={async () => { if (!confirm('Завершить сеансы ВСЕХ сотрудников?')) return; await Promise.all(employees.filter(e => !e.is_frozen).map(e => { localStorage.removeItem(`barakat_emp_token_${e.id}`); return base44.entities.Employee.update(e.id, { is_frozen: true, login_session_token: crypto.randomUUID() }); })); await loadData(); }}><LogOut className="w-4 h-4" />Завершить все сеансы</Button>
+                    <Button variant="outline" size="sm" className="w-full text-orange-600 border-orange-200 hover:bg-orange-50 gap-2" onClick={async () => { if (!confirm('Завершить сеансы ВСЕХ сотрудников?')) return; await Promise.all(employees.filter(e => !e.is_frozen).map(e => { localStorage.removeItem(`barakat_emp_token_${e.id}`); return base44.functions.invoke('manageEmployee', { action: 'update', business_id: business.id, employee_id: e.id, changes: { is_frozen: true, login_session_token: crypto.randomUUID() } }); })); await loadData(); }}><LogOut className="w-4 h-4" />Завершить все сеансы</Button>
                   </div>
                 )}
               </div>

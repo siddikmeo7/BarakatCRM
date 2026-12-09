@@ -203,7 +203,7 @@ export default function Layout({ children, currentPageName }) {
     if (!emp?.id) return;
     const interval = setInterval(async () => {
       try {
-        await base44.entities.Employee.update(emp.id, { last_login_at: new Date().toISOString() });
+        await base44.functions.invoke('manageEmployee', { action: 'update', business_id: emp.business_id, employee_id: emp.id, changes: { last_login_at: new Date().toISOString() } });
       } catch (_) {}
     }, 5 * 60 * 1000); // каждые 5 минут
     return () => clearInterval(interval);
@@ -401,9 +401,11 @@ export default function Layout({ children, currentPageName }) {
               saveBusinessToHistory(biz.id, biz.name, emp.id, emp.name || currentUser.full_name, emp.is_admin ? 'admin' : 'employee');
               const welcomeKey = `welcomed_${emp.id}`;
               try {
-                await base44.entities.Employee.update(emp.id, {
-                  last_login_at: new Date().toISOString(),
-                  device_info: navigator.userAgent
+                await base44.functions.invoke('manageEmployee', {
+                  action: 'update',
+                  business_id: emp.business_id || biz.id,
+                  employee_id: emp.id,
+                  changes: { last_login_at: new Date().toISOString(), device_info: navigator.userAgent },
                 });
               } catch (_) {}
               if (!sessionStorage.getItem(welcomeKey)) {
@@ -468,9 +470,11 @@ export default function Layout({ children, currentPageName }) {
                     localStorage.setItem('barakatcrm_mode', `employee_${emp.id}`);
                     saveBusinessToHistory(biz.id, biz.name, emp.id, emp.name || currentUser.full_name, emp.is_admin ? 'admin' : 'employee');
                     try {
-                      await base44.entities.Employee.update(emp.id, {
-                        last_login_at: new Date().toISOString(),
-                        device_info: navigator.userAgent
+                      await base44.functions.invoke('manageEmployee', {
+                        action: 'update',
+                        business_id: emp.business_id || biz.id,
+                        employee_id: emp.id,
+                        changes: { last_login_at: new Date().toISOString(), device_info: navigator.userAgent },
                       });
                     } catch (_) {}
                   }

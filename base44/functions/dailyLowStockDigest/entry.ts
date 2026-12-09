@@ -31,6 +31,11 @@ Deno.serve(async (req) => {
       return Response.json({ error: 'Unauthorized' }, { status: 401 });
     }
 
+    // Рассылка по всем бизнесам — обслуживающая задача администратора платформы.
+    if (caller.role !== 'admin' && caller.data?.is_platform_admin !== true) {
+      return Response.json({ error: 'Forbidden' }, { status: 403 });
+    }
+
     const businesses = await base44.asServiceRole.entities.Business.filter({});
     const results = [];
 

@@ -79,7 +79,7 @@ export default function SpentByPicker({
     setBusyName(oldName);
     try {
       const emp = findEmployee(oldName);
-      if (emp) await base44.entities.Employee.update(emp.id, { name: nextName });
+      if (emp) await base44.functions.invoke('manageEmployee', { action: 'update', business_id: emp.business_id, employee_id: emp.id, changes: { name: nextName } });
       if (businessId) {
         await base44.entities.Expense.updateMany(
           { business_id: businessId, spent_by_name: oldName },
@@ -106,7 +106,7 @@ export default function SpentByPicker({
     if (!name) return false;
     try {
       const emp = findEmployee(name);
-      if (emp) await base44.entities.Employee.delete(emp.id);
+      if (emp) await base44.functions.invoke('manageEmployee', { action: 'delete', business_id: emp.business_id, employee_id: emp.id });
       if (businessId) {
         await base44.entities.Expense.updateMany(
           { business_id: businessId, spent_by_name: name },

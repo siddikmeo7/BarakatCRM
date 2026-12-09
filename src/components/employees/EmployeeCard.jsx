@@ -55,29 +55,13 @@ export default function EmployeeCard({ employee, onEdit, onDelete, onViewDetails
   const handleResendInviteEmail = async () => {
     setSendingEmail(true);
     try {
-      const newPassword = prompt('🔑 Введите новый пароль для отправки в письме (или отмена):');
-      if (!newPassword) {
-        setSendingEmail(false);
-        return;
-      }
-
-      // Сначала отправляем письмо с открытым паролем
+      // Данные письма (код входа, роль, права) сервер берёт из записи сотрудника
       await base44.functions.invoke('sendEmployeeInviteEmail', {
-        email: employee.user_email,
-        employeeName: employee.name,
         businessId: business?.id,
-        businessName: business?.name || 'BarakatCRM',
-        permissions: employee.permissions,
-        roleId: employee.role_id,
-        employeePassword: newPassword,
-        loginCode: employee.login_session_token,
+        employeeId: employee.id,
       });
 
-      // Потом обновляем пароль в БД (хешируем)
-      const { data: { hash } } = await base44.functions.invoke('hashPassword', { password: newPassword });
-      await base44.entities.Employee.update(employee.id, { password: hash });
-
-      alert('✅ Пароль обновлён и письмо отправлено на ' + employee.user_email);
+      alert('✅ Письмо отправлено на ' + employee.user_email);
     } catch (err) {
       console.error('Error:', err);
       const errorMsg = err?.response?.data?.error || err?.message || 'Неизвестная ошибка';

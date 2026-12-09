@@ -5,11 +5,14 @@ import {
   PLAN_PRICE_DEFAULT,
   PLAN_CURRENCY_DEFAULT,
 } from '../../shared/subscriptionAccess.ts';
+import { verifyBusinessAccess } from '../../shared/businessAuth.ts';
 
 /**
  * Серверная проверка доступа к приложению.
  * Учитывает: пробный период, оплаченный период, бесплатные исключения
  * (на пользователя или на бизнес) и администратора системы.
+ * Сведения о подписке отдаются только владельцу бизнеса, его сотруднику
+ * или администратору платформы.
  */
 export default async function (req) {
   try {
@@ -18,7 +21,7 @@ export default async function (req) {
     }
 
     const base44 = createClientFromRequest(req);
-    const user = await base44.auth.me().catch(() => null);
+    const user = await base44.auth.me().catch((e) => (e.status === 401 ? null : Promise.reject(e)));
     if (!user) {
       return Response.json({ error: 'Unauthorized' }, { status: 401 });
     }
@@ -31,6 +34,20 @@ export default async function (req) {
       const rows = await base44.asServiceRole.entities.Business.filter({ id: wantedId });
       business = rows?.[0] || null;
     }
+
+    // Проверяем, что вызывающий владеет этим бизнесом или работает в нём.
+    if (business) {
+      const access = await verifyBusinessAccess(base44, business.id);
+      if (!access.authorized) {
+        // Не чужой бизнес — возможно, у пользователя свой собственный.
+        const owned = await base44.asServiceRole.entities.Business.filter({ owner_email: user.email });
+        business = owned?.[0] || null;
+        if (!business) {
+          return Response.json({ error: access.error }, { status: access.status });
+        }
+      }
+    }
+
     if (!business) {
       const rows = await base44.asServiceRole.entities.Business.filter({ owner_email: user.email });
       business = rows?.[0] || null;

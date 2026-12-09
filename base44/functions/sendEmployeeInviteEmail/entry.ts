@@ -13,33 +13,58 @@ function escapeHtml(str: string): string {
 Deno.serve(async (req) => {
   try {
     const base44 = createClientFromRequest(req);
-    const user = await base44.auth.me();
+    const user = await base44.auth.me().catch((e) => (e.status === 401 ? null : Promise.reject(e)));
 
     if (!user) {
       return Response.json({ error: 'Unauthorized' }, { status: 401 });
     }
 
-    const { email, employeeName, businessName, permissions, roleId, loginCode, businessId } = await req.json();
+    const { employeeId, businessId } = await req.json().catch(() => ({}));
 
-    // Вызывающий должен быть владельцем или сотрудником этого бизнеса,
-    // иначе письмо можно отправить от имени чужой компании (фишинг).
-    if (!businessId) {
-      return Response.json({ error: 'Не указан бизнес (businessId)' }, { status: 400 });
+    if (!businessId || !employeeId) {
+      return Response.json({ error: 'Не указан сотрудник или бизнес' }, { status: 400 });
     }
+
+    // Вызывающий должен быть владельцем или администратором бизнеса:
+    // иначе любой сотрудник мог бы рассылать письма от имени компании.
     const access = await verifyBusinessAccess(base44, businessId);
     if (!access.authorized) {
       return Response.json({ error: access.error }, { status: access.status });
     }
-
-    // Название бизнеса берём из проверенной записи, а не из тела запроса
     const businesses = await base44.asServiceRole.entities.Business.filter({ id: businessId });
-    const verifiedBusinessName = businesses[0]?.name || businessName || 'BarakatCRM';
+    const business = businesses[0];
+    if (!business) {
+      return Response.json({ error: 'Бизнес не найден' }, { status: 404 });
+    }
+    const isOwner = String(business.owner_email || '').toLowerCase() === String(user.email || '').toLowerCase();
+    const isAdminEmployee = access.employee?.is_admin === true;
+    if (user.role !== 'admin' && !isOwner && !isAdminEmployee) {
+      return Response.json({ error: 'Forbidden' }, { status: 403 });
+    }
 
-    // Загружаем информацию о роли для получения её названия
+    // Все данные письма берём из записи сотрудника на сервере, а не из тела запроса.
+    const employee = await base44.asServiceRole.entities.Employee
+      .get(employeeId)
+      .catch((e) => (e.status === 404 ? null : Promise.reject(e)));
+    if (!employee || employee.business_id !== businessId) {
+      return Response.json({ error: 'Сотрудник не найден' }, { status: 404 });
+    }
+
+    const email = employee.user_email;
+    const employeeName = employee.name;
+    const permissions = employee.permissions || {};
+    const loginCode = employee.login_session_token || '';
+    const verifiedBusinessName = business.name || 'BarakatCRM';
+
+    if (!email) {
+      return Response.json({ error: 'У сотрудника не указана почта' }, { status: 400 });
+    }
+
+    // Название роли
     let roleName = 'Сотрудник';
-    if (roleId) {
+    if (employee.role_id) {
       try {
-        const role = await base44.entities.Role.filter({ id: roleId });
+        const role = await base44.asServiceRole.entities.Role.filter({ id: employee.role_id });
         if (role.length > 0) {
           roleName = role[0].name;
         }

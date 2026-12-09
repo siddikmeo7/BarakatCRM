@@ -21,13 +21,17 @@ function isRateLimited(ip: string): boolean {
   return arr.length > RATE_MAX;
 }
 
-// Обращения с публичной страницы «Контакты».
+// Обращения со страницы «Контакты».
 // Получатели задаются на сервере (администраторы приложения) — посетитель
-// не может указать, кому уйдёт письмо. Форма публичная, поэтому вход не требуется;
-// защищаемся экранированием HTML и ограничением частоты.
+// не может указать, кому уйдёт письмо. Функция может отправить письмо,
+// поэтому требует вход: анонимный вызов вернёт 401.
 export default async function (req) {
   try {
     const base44 = createClientFromRequest(req);
+    const user = await base44.auth.me().catch((e) => (e.status === 401 ? null : Promise.reject(e)));
+    if (!user) {
+      return Response.json({ error: 'Unauthorized' }, { status: 401 });
+    }
     const ip = req.headers.get('x-forwarded-for')?.split(',')[0]?.trim() || 'unknown';
     if (isRateLimited(ip)) {
       return Response.json({ error: 'Слишком много сообщений. Попробуйте позже.' }, { status: 429 });

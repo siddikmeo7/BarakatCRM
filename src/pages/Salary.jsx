@@ -241,7 +241,7 @@ export default function Salary() {
     try {
       const method = emp.salary_method || 'per_box';
       const update = method === 'per_box' ? { salary_per_box: val } : { salary_rate: val };
-      await base44.entities.Employee.update(emp.id, update);
+      await base44.functions.invoke('manageEmployee', { action: 'update', business_id: emp.business_id, employee_id: emp.id, changes: update });
       setEmployees(prev => prev.map(e => e.id === emp.id ? { ...e, ...update } : e));
       setEditingRate(null);
     } catch (e) {
@@ -271,7 +271,7 @@ export default function Salary() {
         salary_rate: methodForm.method === 'per_box' ? 0 : rate,
         salary_per_box: methodForm.method === 'per_box' ? rate : 0,
       };
-      await base44.entities.Employee.update(emp.id, update);
+      await base44.functions.invoke('manageEmployee', { action: 'update', business_id: emp.business_id, employee_id: emp.id, changes: update });
       setEmployees(prev => prev.map(e => e.id === emp.id ? { ...e, ...update } : e));
       setMethodDialogEmp(null);
     } catch (e) {

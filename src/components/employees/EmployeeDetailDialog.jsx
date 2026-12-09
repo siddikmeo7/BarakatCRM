@@ -34,8 +34,11 @@ export default function EmployeeDetailDialog({ employee, open, onOpenChange, onU
     setMessage('');
     try {
       const newCode = generateNewCode();
-      await base44.entities.Employee.update(employee.id, {
-        login_session_token: newCode,
+      await base44.functions.invoke('manageEmployee', {
+        action: 'update',
+        business_id: employee.business_id,
+        employee_id: employee.id,
+        changes: { login_session_token: newCode },
       });
       setMessage('✅ Код изменён');
       setTimeout(() => setMessage(''), 3000);
@@ -53,7 +56,12 @@ export default function EmployeeDetailDialog({ employee, open, onOpenChange, onU
     setUploading(true);
     try {
       const { file_url } = await base44.integrations.Core.UploadPublicFile({ file });
-      await base44.entities.Employee.update(employee.id, { avatar_url: file_url });
+      await base44.functions.invoke('manageEmployee', {
+        action: 'update',
+        business_id: employee.business_id,
+        employee_id: employee.id,
+        changes: { avatar_url: file_url },
+      });
       setMessage('✅ Аватар загружен');
       setTimeout(() => setMessage(''), 3000);
       onUpdate();
@@ -67,7 +75,11 @@ export default function EmployeeDetailDialog({ employee, open, onOpenChange, onU
   const handlePermanentDelete = async () => {
     setDeleting(true);
     try {
-      await base44.entities.Employee.delete(employee.id);
+      await base44.functions.invoke('manageEmployee', {
+        action: 'delete',
+        business_id: employee.business_id,
+        employee_id: employee.id,
+      });
       onOpenChange(false);
       onUpdate();
     } catch (err) {

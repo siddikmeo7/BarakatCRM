@@ -38,7 +38,7 @@ export default function SalaryRateEditor({ employee, canManage, onSaved }) {
         salary_rate: method === 'per_box' ? 0 : val,
         salary_per_box: method === 'per_box' ? val : 0,
       };
-      await base44.entities.Employee.update(employee.id, update);
+      await base44.functions.invoke('manageEmployee', { action: 'update', business_id: employee.business_id, employee_id: employee.id, changes: update });
       setOpen(false);
       await onSaved?.(update);
     } catch (e) {
