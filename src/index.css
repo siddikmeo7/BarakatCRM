@@ -1833,3 +1833,95 @@ html:not(.dark) .tk-input { background: #ffffff; border-color: #cbd5e1; color: #
   .sal-hero-t { font-size: 22px; }
   .sal-hero-s { font-size: 12px; }
 }
+
+/* ===== Приложение из стора (WebView): нативные элементы =====
+   Всё ниже работает только когда на <html> стоит класс native-app.
+   Сайт в браузере (компьютер и телефон) выглядит и ведёт себя как раньше. */
+
+html.native-app,
+html.native-app body {
+  overscroll-behavior-y: none;              /* без «резинки» при прокрутке */
+  -webkit-tap-highlight-color: transparent;
+}
+html.native-app * {
+  -webkit-user-select: none;
+  user-select: none;
+  -webkit-touch-callout: none;
+}
+/* В полях ввода выделение и системное меню остаются как обычно */
+html.native-app input,
+html.native-app textarea,
+html.native-app select,
+html.native-app [contenteditable="true"] {
+  -webkit-user-select: text;
+  user-select: text;
+  -webkit-touch-callout: default;
+}
+
+/* Безопасные зоны экрана: вырез сверху и полоса жестов снизу */
+html.native-app .tk-topbar {
+  height: calc(3.5rem + env(safe-area-inset-top));
+  padding-top: env(safe-area-inset-top);
+}
+html.native-app main {
+  padding-top: calc(3.5rem + env(safe-area-inset-top));
+  padding-bottom: calc(64px + env(safe-area-inset-bottom));
+}
+html.native-app .tk-drawer { padding-top: env(safe-area-inset-top); }
+
+/* Нижние вкладки */
+.native-tabbar {
+  position: fixed;
+  left: 0; right: 0; bottom: 0;
+  z-index: 45;
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: 1fr;
+  background: hsl(0 0% 100%);
+  border-top: 1px solid hsl(240 15% 91%);
+  padding-bottom: env(safe-area-inset-bottom);
+  box-shadow: 0 -8px 24px rgba(15, 23, 42, .06);
+  animation: native-tabbar-in .22s ease both;
+}
+.dark .native-tabbar {
+  background: #0b0e13;
+  border-top-color: #232a35;
+  box-shadow: 0 -8px 24px rgba(0, 0, 0, .5);
+}
+
+.native-tab {
+  min-height: 52px;
+  min-width: 44px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 3px;
+  padding: 6px 2px;
+  background: transparent;
+  border: 0;
+  cursor: pointer;
+  color: #64748b;
+  -webkit-tap-highlight-color: transparent;
+  transition: color .15s ease, transform .15s ease;
+}
+.native-tab:active { transform: scale(.94); }
+.native-tab:focus-visible { outline: 2px solid hsl(243 75% 59%); outline-offset: -2px; }
+.native-tab.on { color: hsl(243 75% 50%); }
+.dark .native-tab { color: #7c8594; }
+.dark .native-tab.on { color: #f5b23e; }
+.native-tab-label {
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: .02em;
+  line-height: 1;
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+@keyframes native-tabbar-in {
+  from { transform: translateY(100%); }
+  to { transform: translateY(0); }
+}

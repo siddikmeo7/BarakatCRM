@@ -3,9 +3,11 @@ import { Package, ShoppingCart, Boxes, Warehouse as WarehouseIcon, Layers, Dolla
 import ProductPhoto from '@/components/products/ProductPhoto';
 import WarehouseViewSwitch from '@/components/warehouses/WarehouseViewSwitch';
 import { createPageUrl } from '@/utils';
+import { useNavigate } from 'react-router-dom';
 
 // Сводка по найденным товарам: верхняя плашка закреплена (sticky), ниже — склады с их товарами
 export default function ProductSearchSummary({ query, products, sales, warehouses, can }) {
+  const navigate = useNavigate();
   const q = query.trim().toLowerCase();
   const [view, setView] = useState('list');
 
@@ -174,7 +176,7 @@ export default function ProductSearchSummary({ query, products, sales, warehouse
                   <div
                     key={p.id}
                     className="px-4 py-2.5 flex items-center justify-between hover:bg-indigo-50 cursor-pointer group transition-colors"
-                    onClick={() => window.location.href = createPageUrl('ProductDetail') + '?id=' + p.id}
+                    onClick={() => navigate(createPageUrl('ProductDetail') + '?id=' + p.id)}
                   >
                     <div className="flex items-center gap-2.5 min-w-0">
                       <ProductPhoto

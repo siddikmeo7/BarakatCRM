@@ -1,6 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import { base44 } from '@/api/base44Client';
 import { createPageUrl } from '@/utils';
+import { useNavigate } from 'react-router-dom';
 import { Button } from '@/components/ui/button';
 import WarehouseFormDialog from '@/components/warehouses/WarehouseFormDialog';
 import WarehouseRegistry from '@/components/warehouses/WarehouseRegistry';
@@ -54,6 +55,7 @@ function WarehouseIconComp({ iconKey, className }) {
 
 export default function Warehouses() {
   const { can, isReady } = useEmployeeAccess();
+  const navigate = useNavigate();
   const [business, setBusiness] = useState(null);
   const [warehouses, setWarehouses] = useState([]);
   const [products, setProducts] = useState([]);
@@ -574,7 +576,7 @@ export default function Warehouses() {
             warehouses={warehouses}
             creators={creators}
             can={can}
-            onOpen={(p) => { window.location.href = createPageUrl('ProductDetail') + '?id=' + p.id; }}
+            onOpen={(p) => { navigate(createPageUrl('ProductDetail') + '?id=' + p.id); }}
             onReset={() => { resetFilters(); setMainSearch(''); }}
             breakdown={mainSearch.trim() ? (
               <ProductStockBreakdown
@@ -650,7 +652,7 @@ export default function Warehouses() {
               onOpenProduct={(p) => {
                 // Возврат из карточки товара вернёт в этот же склад
                 sessionStorage.setItem('wh_back', '1');
-                window.location.href = createPageUrl('ProductDetail') + '?id=' + p.id + '&from=' + encodeURIComponent(createPageUrl('Warehouses') + '?warehouseId=' + selectedWarehouse.id);
+                navigate(createPageUrl('ProductDetail') + '?id=' + p.id + '&from=' + encodeURIComponent(createPageUrl('Warehouses') + '?warehouseId=' + selectedWarehouse.id));
               }}
               onBack={() => setSelectedWarehouse(null)}
               onMove={() => setMoveDialogOpen(true)}

@@ -4,6 +4,19 @@ import { ArrowLeft } from 'lucide-react';
 
 export default function BackButton({ className = '', variant }) {
   const navigate = useNavigate();
+  // Иконка для верхней панели приложения (без подписи, с озвучкой для экранных читалок)
+  if (variant === 'icon') {
+    return (
+      <button
+        onClick={() => navigate(-1)}
+        aria-label="Назад"
+        title="Назад"
+        className={`tk-btn ic ${className}`}
+      >
+        <ArrowLeft className="w-4 h-4" aria-hidden="true" />
+      </button>
+    );
+  }
   if (variant === 'terminal') {
     return (
       <button

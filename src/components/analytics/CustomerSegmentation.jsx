@@ -2,8 +2,10 @@ import React, { useMemo, useState } from 'react';
 import { PieChart, Pie, Cell, Tooltip, ResponsiveContainer } from 'recharts';
 import { Users, ChevronDown, ChevronUp, Phone, TrendingUp, AlertCircle, ExternalLink, Search } from 'lucide-react';
 import { useAppTheme, tkColors } from '@/lib/appTheme';
+import { useNavigate } from 'react-router-dom';
 
 export default function CustomerSegmentation({ customers, sales }) {
+  const navigate = useNavigate();
   const [expandedSeg, setExpandedSeg] = useState(null); // which segment is expanded
   const [showAll, setShowAll] = useState({}); // { segName: true } if showing all
   const { isDark } = useAppTheme();
@@ -148,7 +150,7 @@ export default function CustomerSegmentation({ customers, sales }) {
                               .map(c => (
                                 <div
                                   key={c.id}
-                                  onClick={() => window.location.href = '/Customers'}
+                                  onClick={() => navigate('/Customers')}
                                   className="tk-hover flex items-center gap-3 px-3 py-2 cursor-pointer transition-colors"
                                 >
                                   <span

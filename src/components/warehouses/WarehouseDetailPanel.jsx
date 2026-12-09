@@ -1,4 +1,5 @@
 import React from 'react';
+import { Link } from 'react-router-dom';
 import WarehouseProductsTable from '@/components/warehouses/WarehouseProductsTable';
 import WarehouseProductFilters from '@/components/warehouses/WarehouseProductFilters';
 import WarehouseBulkActionBar from '@/components/warehouses/WarehouseBulkActionBar';
@@ -105,18 +106,18 @@ export default function WarehouseDetailPanel({
           {can('move_products') && (
             <button className="sh-btn" onClick={onMove}>Переместить товары</button>
           )}
-          <button
+          <Link
             className="sh-btn"
-            onClick={() => window.location.href = createPageUrl('WarehouseSalesHistory') + '?id=' + warehouse.id}
+            to={createPageUrl('WarehouseSalesHistory') + '?id=' + warehouse.id}
           >
             История продаж
-          </button>
-          <button
+          </Link>
+          <Link
             className="sh-btn"
-            onClick={() => window.location.href = createPageUrl('Products') + '?warehouse=' + warehouse.id}
+            to={createPageUrl('Products') + '?warehouse=' + warehouse.id}
           >
             Все товары
-          </button>
+          </Link>
           {can('manage_warehouses') && (
             <button className="sh-btn dg" onClick={onDeleteWarehouse}>Удалить склад</button>
           )}

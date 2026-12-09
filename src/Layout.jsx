@@ -1,5 +1,5 @@
 import React, { useState, useEffect } from 'react';
-import { Link, useNavigate } from 'react-router-dom';
+import { Link, useNavigate, useLocation } from 'react-router-dom';
 import { createPageUrl } from './utils';
 import { base44 } from '@/api/base44Client';
 import { t } from '@/components/i18n/translations';
@@ -47,6 +47,10 @@ const HERO_IMAGE = 'https://media.base44.com/images/public/698ff18fde0fc6a87223f
 import { cn } from '@/lib/utils';
 
 import { isPlatformAdmin } from '@/lib/platformAdmin';
+import { isNativeApp } from '@/lib/nativeApp';
+import NativeTabBar from '@/components/native/NativeTabBar';
+import { tabForPath, rememberTabPath, pathForTab } from '@/lib/nativeTabStacks';
+import BackButton from '@/components/ui/BackButton';
 
 const ALL_MENU_ITEMS = [
   { name: 'Analytics',   icon: TrendingUp,       labelKey: 'nav_analytics', color: 'text-emerald-500', activeBg: 'bg-emerald-500', activeText: 'text-emerald-600', permKey: 'view_analytics' },
@@ -92,12 +96,30 @@ export default function Layout({ children, currentPageName }) {
   const [serverAccess, setServerAccess] = useState(null);
   const [dueSalaryCount, setDueSalaryCount] = useState(0);
   const navigate = useNavigate();
+  const location = useLocation();
+  // Нативные элементы (нижние вкладки, жесты, слайд-переходы) включаются только
+  // в приложении из стора — сайт в браузере остаётся без изменений.
+  const isNative = isNativeApp();
 
   // Оформление применяется до первой отрисовки (src/lib/appTheme.js).
 
   useEffect(() => {
     loadUserAndBusiness();
   }, []);
+
+  // Нативная оболочка: отключаем «резинку» прокрутки и выделение текста.
+  useEffect(() => {
+    if (!isNative) return;
+    document.documentElement.classList.add('native-app');
+    return () => document.documentElement.classList.remove('native-app');
+  }, [isNative]);
+
+  // Запоминаем, на каком экране пользователь остановился в каждой вкладке.
+  useEffect(() => {
+    if (!isNative) return;
+    const tab = tabForPath(location.pathname);
+    if (tab) rememberTabPath(tab, location.pathname);
+  }, [isNative, location.pathname]);
 
   // После сохранения профиля (данные, фото, стикер) обновляем карточку пользователя
   // в меню и запись сотрудника — без перезагрузки страницы.
@@ -580,6 +602,24 @@ export default function Layout({ children, currentPageName }) {
   // владелец видит всё, админ — всё кроме явно отключённого, обычный сотрудник — по разрешениям.
   const MENU_ITEMS = ALL_MENU_ITEMS.filter(canAccessItem);
 
+  // Нижние вкладки приложения: только разделы, доступные этому пользователю.
+  const nativeAllowed = ['Analytics', 'Products', 'Sales', 'Customers']
+    .filter((name) => canAccessItem(ALL_MENU_ITEMS.find((i) => i.name === name)))
+    .concat('Profile');
+  const isNativeRoot = ['Analytics', 'Products', 'Sales', 'Customers', 'Profile'].includes(currentPageName);
+  const nativeActiveTab = isNativeRoot ? currentPageName : null;
+
+  const handleNativeTab = (name) => {
+    const root = `/${name}`;
+    if (name === nativeActiveTab) {
+      // Повторное нажатие на активную вкладку возвращает к её началу.
+      rememberTabPath(name, root);
+      if (location.pathname !== root) navigate(root);
+      return;
+    }
+    navigate(pathForTab(name));
+  };
+
   // Владелец платформы видит админ-разделы в меню всегда, из любого раздела
   const currentMenu = isAdmin ? [...MENU_ITEMS, ...ADMIN_MENU_ITEMS] : MENU_ITEMS;
 
@@ -725,6 +765,22 @@ export default function Layout({ children, currentPageName }) {
     );
   }
 
+  // Содержимое страницы: одинаковое для сайта и для приложения.
+  const pageBody = (
+    <div className="tk-app">
+      {isDark && currentPageName !== 'Analytics' && (
+        <div className="tk-apphero">
+          <img src={HERO_IMAGE} alt="" />
+        </div>
+      )}
+      <div className="tk-appbody">
+        {/* В профиле вместо полосы показывается подробное уведомление о подписке */}
+        {currentPageName !== 'Profile' && <SubscriptionLockBanner />}
+        {children}
+      </div>
+    </div>
+  );
+
   return (
     <div className="min-h-screen bg-background dark:bg-slate-950">
       {/* === DRAWER OVERLAY (both mobile & desktop) === */}
@@ -758,6 +814,9 @@ export default function Layout({ children, currentPageName }) {
 
       {/* === ВЕРХНЯЯ ПАНЕЛЬ (стиль терминала) === */}
       <header className="tk-topbar fixed top-0 left-0 right-0 h-14 z-40 flex items-center px-3 sm:px-4 gap-2">
+        {/* Назад — только в приложении: возвращает на предыдущий экран раздела */}
+        {isNative && !isNativeRoot && <BackButton variant="icon" className="flex-shrink-0" />}
+
         {/* Кнопка меню */}
         <button
           onClick={() => setDrawerOpen(true)}
@@ -786,28 +845,43 @@ export default function Layout({ children, currentPageName }) {
 
       {/* === PAGE CONTENT === */}
       <main className="pt-14">
-        <motion.div
-          key={currentPageName}
-          initial={{ opacity: 0, y: 12 }}
-          animate={{ opacity: 1, y: 0 }}
-          exit={{ opacity: 0, y: -12 }}
-          transition={{ duration: 0.25 }}
-          className="p-4 lg:p-8 min-h-screen"
-        >
-          <div className="tk-app">
-            {isDark && currentPageName !== 'Analytics' && (
-              <div className="tk-apphero">
-                <img src={HERO_IMAGE} alt="" />
-              </div>
-            )}
-            <div className="tk-appbody">
-              {/* В профиле вместо полосы показывается подробное уведомление о подписке */}
-              {currentPageName !== 'Profile' && <SubscriptionLockBanner />}
-              {children}
-            </div>
-          </div>
-        </motion.div>
+        {/* В приложении — сдвиг экрана вбок (как в навигации телефона),
+            на сайте — прежнее плавное появление. */}
+        {isNative ? (
+          <AnimatePresence mode="wait" initial={false}>
+            <motion.div
+              key={currentPageName}
+              initial={{ opacity: 0, x: 28 }}
+              animate={{ opacity: 1, x: 0 }}
+              exit={{ opacity: 0, x: -24 }}
+              transition={{ duration: 0.2, ease: 'easeOut' }}
+              className="p-4 lg:p-8 min-h-screen"
+            >
+              {pageBody}
+            </motion.div>
+          </AnimatePresence>
+        ) : (
+          <motion.div
+            key={currentPageName}
+            initial={{ opacity: 0, y: 12 }}
+            animate={{ opacity: 1, y: 0 }}
+            exit={{ opacity: 0, y: -12 }}
+            transition={{ duration: 0.25 }}
+            className="p-4 lg:p-8 min-h-screen"
+          >
+            {pageBody}
+          </motion.div>
+        )}
       </main>
+
+      {/* Нижние вкладки — только в приложении из стора */}
+      {isNative && (
+        <NativeTabBar
+          allowedNames={nativeAllowed}
+          activeName={nativeActiveTab}
+          onSelect={handleNativeTab}
+        />
+      )}
 
     </div>
   );

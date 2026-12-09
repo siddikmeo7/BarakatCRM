@@ -3,12 +3,14 @@ import { Warehouse as WarehouseIcon } from 'lucide-react';
 import { format, parseISO } from 'date-fns';
 import ProductPhoto from '@/components/products/ProductPhoto';
 import { createPageUrl } from '@/utils';
+import { useNavigate } from 'react-router-dom';
 
 const fmtDate = (d) => (d ? format(parseISO(d), 'dd.MM.yyyy') : '—');
 
 // Сколько конкретного товара есть на складах: итоги и разбивка по складам
 // (остаток, сумма, продано и когда товар создан/закуплен).
 export default function ProductStockBreakdown({ query, products = [], warehouses = [], sales = [], can }) {
+  const navigate = useNavigate();
   const showQty = can('view_warehouse_quantities');
   const showValue = can('view_stock_value');
   const showCost = can('view_warehouse_cost');
@@ -80,7 +82,7 @@ export default function ProductStockBreakdown({ query, products = [], warehouses
             <div
               key={p.id}
               className="sh-bd-row"
-              onClick={() => { window.location.href = createPageUrl('ProductDetail') + '?id=' + p.id; }}
+              onClick={() => navigate(createPageUrl('ProductDetail') + '?id=' + p.id)}
             >
               <span className="sh-bd-name">
                 <ProductPhoto photoUrl={p.photo_url} brand={p.brand} className="sh-bd-ph" textClassName="text-[8px]" />
