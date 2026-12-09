@@ -1,3 +1,4 @@
+import { Suspense } from 'react';
 import { Toaster } from "@/components/ui/toaster"
 import { QueryClientProvider } from '@tanstack/react-query'
 import { queryClientInstance } from '@/lib/query-client'
@@ -47,8 +48,10 @@ const AuthenticatedApp = () => {
     }
   }
 
-  // Render the main app
+  // Render the main app. Разделы подгружаются по требованию — во время загрузки
+  // показываем тот же экран ожидания, что и при входе.
   return (
+    <Suspense fallback={<BrandedLoader fullScreen message="Загрузка раздела..." />}>
     <Routes>
       <Route path="/" element={
         <LayoutWrapper currentPageName={mainPageKey}>
@@ -75,6 +78,7 @@ const AuthenticatedApp = () => {
       <Route path="/About" element={<About />} />
       <Route path="/Contact" element={<Contact />} />
     </Routes>
+    </Suspense>
   );
 };
 

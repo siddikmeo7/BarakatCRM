@@ -1,0 +1,76 @@
+/* ===== Дополнения к оформлению (подключается после index.css) =====
+   Системное тёмное оформление, увеличенные области нажатия и минимальные
+   размеры подписей. Бизнес-логику и раскладку разделов файл не меняет. */
+
+/* 1. Тёмное оформление по настройке системы.
+   Действует только пока пользователь не выбрал оформление вручную:
+   при ручном выборе на <html> стоит .dark или .theme-light. */
+@media (prefers-color-scheme: dark) {
+  html:not(.theme-light) {
+    --background: 218 27% 6%;
+    --foreground: 219 19% 87%;
+    --card: 218 23% 9%;
+    --card-foreground: 219 19% 87%;
+    --popover: 218 23% 9%;
+    --popover-foreground: 219 19% 87%;
+    --primary: 221 83% 53%;
+    --primary-foreground: 0 0% 100%;
+    --secondary: 219 22% 14%;
+    --secondary-foreground: 219 19% 87%;
+    --muted: 219 23% 15%;
+    --muted-foreground: 218 10% 53%;
+    --accent: 219 23% 15%;
+    --accent-foreground: 220 30% 96%;
+    --destructive: 0 91% 71%;
+    --destructive-foreground: 218 27% 6%;
+    --border: 217 21% 17%;
+    --input: 217 21% 17%;
+    --ring: 38 90% 60%;
+  }
+}
+
+/* 2. Минимальная область нажатия 44×44 — только на сенсорных экранах,
+   чтобы рабочий стол оставался прежним. Сам значок не увеличивается. */
+@media (pointer: coarse) {
+  .tk-btn.ic,
+  .ep-act,
+  .sh-lr-edit,
+  .wh-wh .edit {
+    min-width: 44px;
+    min-height: 44px;
+  }
+  /* В плотных списках и карточках — 40px, чтобы строки не «разъезжались» */
+  .ep-card .ep-act,
+  .ep-lacts .ep-act,
+  .ep-box .ep-act {
+    min-width: 40px;
+    min-height: 40px;
+  }
+  /* Кнопки-иконки в шапках таблиц и меню */
+  .sh-tbl button,
+  .wh-tbl button {
+    min-height: 40px;
+  }
+}
+
+/* 3. Минимальный размер подписей — 11px вместо 9–10px.
+   Иерархия сохраняется: подпись остаётся мельче основного текста. */
+.tk-cap,
+.wh-cap,
+.sh-cap,
+.ep-cap {
+  font-size: 11px;
+}
+.ep-card .ep-cd,
+.ep-cmeta,
+.ep-bv em,
+.ep-chip em,
+.ep-ls {
+  font-size: 11px;
+}
+.dark main th,
+.tk-tbl th,
+.wh-tbl th,
+.sh-th {
+  font-size: 11px;
+}

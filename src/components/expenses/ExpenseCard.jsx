@@ -67,6 +67,7 @@ export default function ExpenseCard({ expense, index = 0, maxEdits, authorEmploy
             onClick={(e) => { e.stopPropagation(); onEdit(expense); }}
             disabled={editsLeft <= 0}
             title={editsLeft <= 0 ? 'Лимит редактирований исчерпан' : `Осталось редактирований: ${editsLeft}`}
+            aria-label="Изменить расход"
             className="ep-act"
           >
             <Pencil />
@@ -78,6 +79,7 @@ export default function ExpenseCard({ expense, index = 0, maxEdits, authorEmploy
             disabled={deleting === expense.id}
             className="ep-act"
             title="Удалить расход"
+            aria-label="Удалить расход"
           >
             {deleting === expense.id ? <Loader2 className="w-4 h-4 animate-spin" /> : <Trash2 />}
           </button>

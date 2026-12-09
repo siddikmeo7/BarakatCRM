@@ -1,4 +1,5 @@
 import React, { useState, useEffect, useMemo } from 'react';
+import PullToRefresh from '@/components/ui/PullToRefresh';
 import { base44 } from '@/api/base44Client';
 import { Button } from '@/components/ui/button';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
@@ -20,8 +21,7 @@ import {
   startOfYear, endOfYear, endOfMonth, endOfWeek
 } from 'date-fns';
 import { ru } from 'date-fns/locale';
-import jsPDF from 'jspdf';
-import * as XLSX from 'xlsx';
+// Тяжёлые библиотеки (PDF и Excel) подгружаются только при выгрузке отчёта.
 import { cn } from '@/lib/utils';
 import { useEmployeeAccess } from '@/components/permissions/useEmployeeAccess';
 import EmployeeAvatar from '@/components/employees/EmployeeAvatar';
@@ -467,6 +467,7 @@ export default function Reports() {
       el.style.cssText = 'position:fixed;left:-9999px;top:0;width:800px;background:white;';
       document.body.appendChild(el);
 
+      const { default: jsPDF } = await import('jspdf');
       const doc = new jsPDF({ orientation: 'portrait', unit: 'mm', format: 'a4' });
       await doc.html(el, {
         callback: (doc) => {
@@ -664,7 +665,8 @@ export default function Reports() {
   };
 
   // === EXPORT EXCEL ===
-  const exportExcel = () => {
+  const exportExcel = async () => {
+    const XLSX = await import('xlsx');
 
     const wb = XLSX.utils.book_new();
 
@@ -850,6 +852,7 @@ export default function Reports() {
   }
 
   return (
+    <PullToRefresh onRefresh={loadData}>
     <div className="space-y-5 pb-10">
       {/* Header */}
       <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
@@ -1549,5 +1552,6 @@ export default function Reports() {
         </div>
       )}
     </div>
+    </PullToRefresh>
   );
 }

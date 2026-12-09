@@ -47,29 +47,33 @@
  *
  * The mainPage value must match a key in the PAGES object exactly.
  */
-import AIAssistant from './pages/AIAssistant';
-import EmployeeAnalytics from './pages/EmployeeAnalytics';
-import ActivityLog from './pages/ActivityLog';
-import AdminBusinesses from './pages/AdminBusinesses';
-import AdminDashboard from './pages/AdminDashboard';
-import AdvancedSettings from './pages/AdvancedSettings';
-import Analytics from './pages/Analytics';
-import BusinessAccess from './pages/BusinessAccess';
-import ChartSettings from './pages/ChartSettings';
-import Customers from './pages/Customers';
-import ProductDetail from './pages/ProductDetail';
-import Products from './pages/Products';
-import Reports from './pages/Reports';
-import Returns from './pages/Returns';
-import Sales from './pages/Sales';
-import Settings from './pages/Settings';
-import UserProfile from './pages/UserProfile';
-import WarehouseSalesHistory from './pages/WarehouseSalesHistory';
-import Warehouses from './pages/Warehouses';
-import Expenses from './pages/Expenses';
-import ConsignmentProducts from './pages/ConsignmentProducts';
-import OwnerPayments from './pages/OwnerPayments';
+import { lazy } from 'react';
 import __Layout from './Layout.jsx';
+
+// Разделы загружаются по требованию: первый экран открывается быстрее,
+// остальные подгружаются при первом переходе в раздел.
+const AIAssistant = lazy(() => import('./pages/AIAssistant'));
+const EmployeeAnalytics = lazy(() => import('./pages/EmployeeAnalytics'));
+const ActivityLog = lazy(() => import('./pages/ActivityLog'));
+const AdminBusinesses = lazy(() => import('./pages/AdminBusinesses'));
+const AdminDashboard = lazy(() => import('./pages/AdminDashboard'));
+const AdvancedSettings = lazy(() => import('./pages/AdvancedSettings'));
+const Analytics = lazy(() => import('./pages/Analytics'));
+const BusinessAccess = lazy(() => import('./pages/BusinessAccess'));
+const ChartSettings = lazy(() => import('./pages/ChartSettings'));
+const Customers = lazy(() => import('./pages/Customers'));
+const ProductDetail = lazy(() => import('./pages/ProductDetail'));
+const Products = lazy(() => import('./pages/Products'));
+const Reports = lazy(() => import('./pages/Reports'));
+const Returns = lazy(() => import('./pages/Returns'));
+const Sales = lazy(() => import('./pages/Sales'));
+const Settings = lazy(() => import('./pages/Settings'));
+const UserProfile = lazy(() => import('./pages/UserProfile'));
+const WarehouseSalesHistory = lazy(() => import('./pages/WarehouseSalesHistory'));
+const Warehouses = lazy(() => import('./pages/Warehouses'));
+const Expenses = lazy(() => import('./pages/Expenses'));
+const ConsignmentProducts = lazy(() => import('./pages/ConsignmentProducts'));
+const OwnerPayments = lazy(() => import('./pages/OwnerPayments'));
 
 
 export const PAGES = {

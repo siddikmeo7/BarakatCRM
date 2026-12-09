@@ -1,4 +1,5 @@
 import React, { useState, useEffect } from 'react';
+import PullToRefresh from '@/components/ui/PullToRefresh';
 import { base44 } from '@/api/base44Client';
 import DateFilter from '@/components/filters/DateFilter';
 import SalesChart from '@/components/charts/SalesChart';
@@ -392,6 +393,7 @@ export default function Analytics() {
   const topDebtor = [...debtors].sort((a, b) => (b.total_debt || 0) - (a.total_debt || 0))[0];
 
   return (
+    <PullToRefresh onRefresh={loadData}>
     <div className="tk-console">
       <div className="tk-hero">
         <img src={HERO_IMAGE} alt="" />
@@ -835,5 +837,6 @@ export default function Analytics() {
         </Dialog>
       </div>
     </div>
+    </PullToRefresh>
   );
 }

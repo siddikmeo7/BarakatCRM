@@ -2,6 +2,7 @@ import React, { useState, useEffect } from 'react';
 import { base44 } from '@/api/base44Client';
 import { createPageUrl } from '@/utils';
 import { useNavigate } from 'react-router-dom';
+import PullToRefresh from '@/components/ui/PullToRefresh';
 import { Button } from '@/components/ui/button';
 import WarehouseFormDialog from '@/components/warehouses/WarehouseFormDialog';
 import WarehouseRegistry from '@/components/warehouses/WarehouseRegistry';
@@ -417,6 +418,7 @@ export default function Warehouses() {
   const selectedIndex = warehouses.findIndex(w => w.id === selectedWarehouse?.id);
 
   return (
+    <PullToRefresh onRefresh={loadData}>
     <div className="sh-page">
       {/* Шапка раздела */}
       <div className="sh-hero">
@@ -779,5 +781,6 @@ export default function Warehouses() {
         onSaved={loadData}
       />
     </div>
+    </PullToRefresh>
   );
 }

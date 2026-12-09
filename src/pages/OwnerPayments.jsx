@@ -4,6 +4,7 @@ import PageHeader from '@/components/ui/PageHeader';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
+import { Select, SelectTrigger, SelectValue, SelectContent, SelectItem } from '@/components/ui/select';
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { Wallet, TrendingUp, Users, Loader2, Plus, CheckCircle, Clock, ArrowDownCircle, DollarSign, Merge, Trash2, Settings2, Search, ArrowUpDown } from 'lucide-react';
 import { format, parseISO } from 'date-fns';
@@ -316,9 +317,14 @@ export default function OwnerPayments() {
         </div>
         <div className="relative">
           <ArrowUpDown className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
-          <select value={sortBy} onChange={e => setSortBy(e.target.value)} className="pl-9 pr-8 py-2 border border-slate-200 dark:border-slate-700 rounded-lg bg-white dark:bg-slate-800 text-sm text-slate-900 dark:text-white appearance-none w-full sm:w-auto">
-            {SORT_OPTIONS.map(o => <option key={o.value} value={o.value}>{o.label}</option>)}
-          </select>
+          <Select value={sortBy} onValueChange={setSortBy}>
+            <SelectTrigger aria-label="Сортировка владельцев" className="pl-9 pr-8 w-full sm:w-auto">
+              <SelectValue />
+            </SelectTrigger>
+            <SelectContent>
+              {SORT_OPTIONS.map(o => <SelectItem key={o.value} value={o.value}>{o.label}</SelectItem>)}
+            </SelectContent>
+          </Select>
         </div>
       </div>
 
@@ -424,10 +430,14 @@ export default function OwnerPayments() {
           <div className="space-y-3 py-2">
             <div>
               <Label>Владелец</Label>
-              <select value={payoutOwner} onChange={e => setPayoutOwner(e.target.value)} className="w-full mt-1 px-3 py-2 border border-slate-200 dark:border-slate-700 rounded-lg bg-white dark:bg-slate-800 text-sm text-slate-900 dark:text-white">
-                <option value="">Выберите владельца</option>
-                {owners.map(o => <option key={o.name} value={o.name}>{o.name} (остаток: {(o.owed - o.paid).toLocaleString()} с.)</option>)}
-              </select>
+              <Select value={payoutOwner} onValueChange={setPayoutOwner}>
+                <SelectTrigger aria-label="Владелец для выплаты" className="w-full mt-1">
+                  <SelectValue placeholder="Выберите владельца" />
+                </SelectTrigger>
+                <SelectContent>
+                  {owners.map(o => <SelectItem key={o.name} value={o.name}>{o.name} (остаток: {(o.owed - o.paid).toLocaleString()} с.)</SelectItem>)}
+                </SelectContent>
+              </Select>
             </div>
             <div>
               <Label>Сумма выплаты *</Label>
@@ -486,10 +496,14 @@ export default function OwnerPayments() {
           <div className="space-y-3 py-2">
             <div>
               <Label>Кому перенести (целевой владелец)</Label>
-              <select value={mergeTarget} onChange={e => setMergeTarget(e.target.value)} className="w-full mt-1 px-3 py-2 border border-slate-200 dark:border-slate-700 rounded-lg bg-white dark:bg-slate-800 text-sm text-slate-900 dark:text-white">
-                <option value="">Выберите владельца</option>
-                {mergeOwners.map(o => <option key={o.name} value={o.name}>{o.name}</option>)}
-              </select>
+              <Select value={mergeTarget} onValueChange={setMergeTarget}>
+                <SelectTrigger aria-label="Кому перенести записи" className="w-full mt-1">
+                  <SelectValue placeholder="Выберите владельца" />
+                </SelectTrigger>
+                <SelectContent>
+                  {mergeOwners.map(o => <SelectItem key={o.name} value={o.name}>{o.name}</SelectItem>)}
+                </SelectContent>
+              </Select>
             </div>
             <div>
               <Label>Какие владельцы переносятся</Label>
@@ -528,10 +542,14 @@ export default function OwnerPayments() {
           <div className="space-y-3 py-2">
             <div>
               <Label>Владелец</Label>
-              <select value={deleteTarget} onChange={e => setDeleteTarget(e.target.value)} className="w-full mt-1 px-3 py-2 border border-slate-200 dark:border-slate-700 rounded-lg bg-white dark:bg-slate-800 text-sm text-slate-900 dark:text-white">
-                <option value="">Выберите владельца</option>
-                {owners.map(o => <option key={o.name} value={o.name}>{o.name} (остаток: {(o.owed - o.paid).toLocaleString()} с.)</option>)}
-              </select>
+              <Select value={deleteTarget} onValueChange={setDeleteTarget}>
+                <SelectTrigger aria-label="Владелец для удаления" className="w-full mt-1">
+                  <SelectValue placeholder="Выберите владельца" />
+                </SelectTrigger>
+                <SelectContent>
+                  {owners.map(o => <SelectItem key={o.name} value={o.name}>{o.name} (остаток: {(o.owed - o.paid).toLocaleString()} с.)</SelectItem>)}
+                </SelectContent>
+              </Select>
             </div>
             {deleteTarget && (
               <div className="p-3 rounded-lg bg-red-50 dark:bg-red-900/20 border border-red-200 dark:border-red-800">

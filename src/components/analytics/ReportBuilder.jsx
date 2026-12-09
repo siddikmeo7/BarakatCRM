@@ -4,7 +4,7 @@ import { Input } from '@/components/ui/input';
 import { Checkbox } from '@/components/ui/checkbox';
 import { Download, FileText, Loader2, FileSpreadsheet, ChevronDown, ChevronUp } from 'lucide-react';
 import { format } from 'date-fns';
-import * as XLSX from 'xlsx';
+// Excel подгружается только при выгрузке отчёта.
 
 export default function ReportBuilder({ sales, customers, products, business, lang = 'ru' }) {
   const [selectedMetrics, setSelectedMetrics] = useState({
@@ -139,7 +139,8 @@ export default function ReportBuilder({ sales, customers, products, business, la
     document.body.removeChild(a);
   };
 
-  const generateExcelReport = () => {
+  const generateExcelReport = async () => {
+    const XLSX = await import('xlsx');
     const wb = XLSX.utils.book_new();
     const sheetsData = {};
 

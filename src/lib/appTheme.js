@@ -9,12 +9,24 @@ import { useEffect, useState } from 'react';
 const THEME_KEY = 'barakatcrm_theme';
 const LEGACY_KEY = 'barakatcrm_style_mode';
 
-export function getThemeMode() {
+/** Оформление системы: тёмное или светлое (по настройке телефона или компьютера). */
+export function getSystemThemeMode() {
   try {
-    const saved = localStorage.getItem(THEME_KEY) || localStorage.getItem(LEGACY_KEY);
-    if (saved === 'light') return 'light';
+    if (typeof window !== 'undefined' && window.matchMedia) {
+      return window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
+    }
   } catch (_) {}
   return 'dark';
+}
+
+export function getThemeMode() {
+  try {
+    // Ручной выбор пользователя главнее настройки системы.
+    const saved = localStorage.getItem(THEME_KEY) || localStorage.getItem(LEGACY_KEY);
+    if (saved === 'light' || saved === 'dark') return saved;
+  } catch (_) {}
+  // Выбора нет — следуем оформлению системы.
+  return getSystemThemeMode();
 }
 
 /** Применяет режим ко всему приложению и запоминает выбор. */
@@ -22,6 +34,8 @@ export function applyThemeMode(mode) {
   const next = mode === 'light' ? 'light' : 'dark';
   if (typeof document !== 'undefined') {
     document.documentElement.classList.toggle('dark', next === 'dark');
+    // Метка ручного светлого выбора: не даёт системной тёмной теме перебить его.
+    document.documentElement.classList.toggle('theme-light', next === 'light');
   }
   try { localStorage.setItem(THEME_KEY, next); } catch (_) {}
   if (typeof window !== 'undefined') window.dispatchEvent(new Event('barakatThemeChanged'));

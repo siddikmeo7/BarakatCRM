@@ -2,6 +2,7 @@ import React, { useEffect, useState } from 'react';
 import { base44 } from '@/api/base44Client';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
+import { Select, SelectTrigger, SelectValue, SelectContent, SelectItem } from '@/components/ui/select';
 import { ShieldCheck, Loader2 } from 'lucide-react';
 
 // Хранение данных настраивается отдельно от подписки:
@@ -62,16 +63,16 @@ export default function RetentionPolicyPanel({ businesses = [], policies = [], o
       <div className="grid grid-cols-1 sm:grid-cols-[1fr_140px_auto] gap-2 items-end">
         <div>
           <label className="block text-[11px] font-bold uppercase tracking-[.1em] text-muted-foreground mb-1">Бизнес</label>
-          <select
-            value={businessId}
-            onChange={(e) => setBusinessId(e.target.value)}
-            className="w-full h-10 rounded-xl border border-input bg-background px-3 text-sm text-foreground"
-          >
-            <option value="">Выберите бизнес</option>
-            {businesses.map(b => (
-              <option key={b.id} value={b.id}>{b.name || b.owner_email}</option>
-            ))}
-          </select>
+          <Select value={businessId} onValueChange={setBusinessId}>
+            <SelectTrigger aria-label="Бизнес" className="w-full h-10 rounded-xl">
+              <SelectValue placeholder="Выберите бизнес" />
+            </SelectTrigger>
+            <SelectContent>
+              {businesses.map(b => (
+                <SelectItem key={b.id} value={b.id}>{b.name || b.owner_email}</SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
         </div>
         <div>
           <label className="block text-[11px] font-bold uppercase tracking-[.1em] text-muted-foreground mb-1">Месяцев</label>

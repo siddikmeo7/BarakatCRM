@@ -666,7 +666,7 @@ export default function Layout({ children, currentPageName }) {
             <Package className="w-4 h-4" />
           </div>
           <div className="min-w-0">
-            <p className="tk-cap" style={{ fontSize: 9 }}>Бизнес</p>
+            <p className="tk-cap" style={{ fontSize: 11 }}>Бизнес</p>
             <p className="tk-dcard-name font-bold text-sm flex items-center gap-1 min-w-0">
               <span className="truncate">{business?.name || 'Бизнес'}</span>
               <SubscriptionActiveMark business={business} size={13} />
@@ -677,6 +677,7 @@ export default function Layout({ children, currentPageName }) {
           onClick={() => setDrawerOpen(false)}
           className="tk-btn ic flex-shrink-0"
           title="Закрыть"
+          aria-label="Закрыть меню"
         >
           <X className="w-4 h-4" />
         </button>
@@ -734,13 +735,13 @@ export default function Layout({ children, currentPageName }) {
               {currentEmployee ? currentEmployee.name : (user?.full_name || 'User')}
             </p>
             <div className="flex items-center gap-2 mt-0.5 min-w-0">
-              <span className="tk-dcard-role" style={{ fontSize: 9, fontWeight: 700, letterSpacing: '.14em', textTransform: 'uppercase' }}>
+              <span className="tk-dcard-role" style={{ fontSize: 11, fontWeight: 700, letterSpacing: '.14em', textTransform: 'uppercase' }}>
                 {currentEmployee
                   ? (currentEmployee.is_admin ? 'Админ' : (roleName || 'Сотрудник'))
                   : 'Владелец'}
               </span>
               {business?.name && (
-                <span className="tk-cap truncate flex items-center gap-1" style={{ fontSize: 9 }}>
+                <span className="tk-cap truncate flex items-center gap-1" style={{ fontSize: 11 }}>
                   {business.name}
                   <SubscriptionActiveMark business={business} size={11} />
                 </span>
@@ -822,6 +823,7 @@ export default function Layout({ children, currentPageName }) {
           onClick={() => setDrawerOpen(true)}
           className="tk-btn ic flex-shrink-0"
           title="Меню"
+          aria-label="Открыть меню"
         >
           <Menu className="w-4 h-4" />
         </button>
@@ -835,6 +837,7 @@ export default function Layout({ children, currentPageName }) {
           onClick={toggleStyleMode}
           className="tk-btn ic flex-shrink-0"
           title={isDark ? 'Светлое оформление' : 'Тёмное оформление'}
+          aria-label={isDark ? 'Включить светлое оформление' : 'Включить тёмное оформление'}
         >
           {isDark
             ? <Sun className="w-4 h-4" />

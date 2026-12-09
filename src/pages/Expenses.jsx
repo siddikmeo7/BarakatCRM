@@ -1,7 +1,9 @@
 import React, { useState, useEffect } from 'react';
+import PullToRefresh from '@/components/ui/PullToRefresh';
 import { base44 } from '@/api/base44Client';
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { Input } from '@/components/ui/input';
+import { Select, SelectTrigger, SelectValue, SelectContent, SelectItem } from '@/components/ui/select';
 import {
   Plus, Loader2, Receipt, TrendingDown, Pencil, Users, User,
   History, UserCircle, Search, LayoutGrid, List, AlertTriangle,
@@ -304,6 +306,7 @@ export default function Expenses() {
   };
 
   return (
+    <PullToRefresh onRefresh={loadData}>
     <div className="ep-page">
 
       {/* ── Шапка с иллюстрацией ── */}
@@ -347,24 +350,26 @@ export default function Expenses() {
           </span>
         )}
 
-        <select
-          className="ep-fld"
-          value={filterCategory}
-          onChange={e => setFilterCategory(e.target.value)}
-        >
-          <option value="all">Все категории</option>
-          {CATEGORIES.map(c => <option key={c.value} value={c.value}>{c.label}</option>)}
-        </select>
+        <Select value={filterCategory} onValueChange={setFilterCategory}>
+          <SelectTrigger className="ep-fld w-auto" aria-label="Категория расходов">
+            <SelectValue placeholder="Все категории" />
+          </SelectTrigger>
+          <SelectContent>
+            <SelectItem value="all">Все категории</SelectItem>
+            {CATEGORIES.map(c => <SelectItem key={c.value} value={c.value}>{c.label}</SelectItem>)}
+          </SelectContent>
+        </Select>
 
         {viewAll && authors.length > 0 && (
-          <select
-            className="ep-fld"
-            value={filterAuthor}
-            onChange={e => setFilterAuthor(e.target.value)}
-          >
-            <option value="all">Все авторы</option>
-            {authors.map(a => <option key={a} value={a}>{a}</option>)}
-          </select>
+          <Select value={filterAuthor} onValueChange={setFilterAuthor}>
+            <SelectTrigger className="ep-fld w-auto" aria-label="Автор расхода">
+              <SelectValue placeholder="Все авторы" />
+            </SelectTrigger>
+            <SelectContent>
+              <SelectItem value="all">Все авторы</SelectItem>
+              {authors.map(a => <SelectItem key={a} value={a}>{a}</SelectItem>)}
+            </SelectContent>
+          </Select>
         )}
 
         <label className="ep-sbox">
@@ -761,5 +766,6 @@ export default function Expenses() {
         </Dialog>
       )}
     </div>
+    </PullToRefresh>
   );
 }

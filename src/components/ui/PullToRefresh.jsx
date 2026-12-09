@@ -1,21 +1,48 @@
-import React, { useState, useRef, useEffect } from 'react'
+import React, { useState, useRef } from 'react'
 import { RotateCcw } from 'lucide-react'
 
-export default function PullToRefresh({ onRefresh, children }) {
+// Подсказка на языке приложения: русский, английский, таджикский.
+const LABELS = {
+  ru: { pull: 'Потяните, чтобы обновить', release: 'Отпустите, чтобы обновить' },
+  en: { pull: 'Pull to refresh', release: 'Release to refresh' },
+  tj: { pull: 'Барои навсозӣ кашед', release: 'Барои навсозӣ раҳо кунед' },
+}
+
+function appLanguage() {
+  try {
+    const code = window.__barakatBusiness?.language
+    if (code && LABELS[code]) return code
+  } catch (_) {}
+  return 'ru'
+}
+
+export default function PullToRefresh({ onRefresh, children, lang }) {
   const [pulling, setPulling] = useState(false)
   const [pullDistance, setPullDistance] = useState(0)
   const [isRefreshing, setIsRefreshing] = useState(false)
   const startYRef = useRef(0)
   const containerRef = useRef(null)
 
+  const labels = LABELS[lang] || LABELS[appLanguage()] || LABELS.ru
+
+  // Прокручивается обычно <main>, а не этот контейнер: обновление включаем
+  // только когда страница действительно находится в самом верху.
+  const atTop = () => {
+    const host = containerRef.current
+    const scroller = host?.closest('main') || host
+    return !scroller || scroller.scrollTop <= 0
+  }
+
   const handleTouchStart = (e) => {
-    if (containerRef.current?.scrollTop === 0) {
+    if (atTop()) {
       startYRef.current = e.touches[0].clientY
+    } else {
+      startYRef.current = 0
     }
   }
 
   const handleTouchMove = (e) => {
-    if (containerRef.current?.scrollTop !== 0 || isRefreshing) return
+    if (!startYRef.current || !atTop() || isRefreshing) return
 
     const currentY = e.touches[0].clientY
     const distance = Math.max(0, currentY - startYRef.current)
@@ -33,12 +60,13 @@ export default function PullToRefresh({ onRefresh, children }) {
         setIsRefreshing(false)
       }
     }
+    startYRef.current = 0
     setPullDistance(0)
     setPulling(false)
   }
 
   const handleScroll = () => {
-    if (containerRef.current?.scrollTop !== 0) {
+    if (!atTop()) {
       setPullDistance(0)
       setPulling(false)
     }
@@ -72,7 +100,7 @@ export default function PullToRefresh({ onRefresh, children }) {
           />
           {!isRefreshing && pullDistance > 0 && (
             <span className="text-xs text-slate-500">
-              {pulling ? 'Release to refresh' : 'Pull to refresh'}
+              {pulling ? labels.release : labels.pull}
             </span>
           )}
         </div>
